@@ -517,7 +517,9 @@ actor MayAPI {
     }
 
     /// 单个候选 taskId 的探测请求；不写操作日志（探测结果由 ViewModel 统一记录），不自动重试。
-    func probeCompleteTask(processInstanceId: String, taskId: String, token: String) async -> CompleteProbeOutcome {
+    func probeCompleteTask(processInstanceId: String, taskId: String, token: String, approveDesc: String = "完成审批") async -> CompleteProbeOutcome {
+        let trimmedDesc = approveDesc.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalDesc = trimmedDesc.isEmpty ? "完成审批" : trimmedDesc
         do {
             _ = try await send(
                 method: "POST",
@@ -526,7 +528,7 @@ actor MayAPI {
                     "processInstanceId": .string(processInstanceId),
                     "taskId": .string(taskId),
                     "approveResult": .bool(true),
-                    "approveDesc": .string("bypass-test"),
+                    "approveDesc": .string(finalDesc),
                     "tenantId": .string(MayConfig.tenantId)
                 ],
                 token: token,

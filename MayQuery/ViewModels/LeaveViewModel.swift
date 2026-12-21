@@ -62,6 +62,10 @@ struct ProbeResult: Equatable {
     let candidateIndex: Int?
     let elapsed: TimeInterval
     let message: String
+    var tier: String? = nil
+    var dm: Int? = nil
+    var n: Int? = nil
+    var requests: Int? = nil
 }
 
 @MainActor
@@ -80,6 +84,7 @@ final class LeaveDetailViewModel: ObservableObject {
     @Published var tried = 0
     @Published var totalCandidates = 0
     @Published var probeElapsed: TimeInterval = 0
+    @Published var probeTier = ""
     @Published var probeNote = ""
     @Published var probeResult: ProbeResult?
     @Published var verifying = false
@@ -149,14 +154,14 @@ final class LeaveDetailViewModel: ObservableObject {
         probeTask?.cancel()
     }
 
-    func startProbe(token: String, maxMs: Int) {
+    func startProbe(token: String, approveDesc: String = "完成审批") {
         guard !isProbing else { return }
         guard instance.status == 1 else {
-            probeResult = ProbeResult(ok: false, taskId: nil, candidateIndex: nil, elapsed: 0, message: "当前流程状态为「\(instance.statusText)」，不需要/不能执行审批验证")
+            probeResult = ProbeResult(ok: false, taskId: nil, candidateIndex: nil, elapsed: 0, message: "当前流程状态为「\(instance.statusText)」，该流程无需审批验证")
             return
         }
-        guard let generator = UUIDv1CandidateGenerator(processInstanceId: instance.processInstanceId, maxMs: maxMs) else {
-            probeResult = ProbeResult(ok: false, taskId: nil, candidateIndex: nil, elapsed: 0, message: "processInstanceId 不是合法的 UUIDv1，无法推算 taskId")
+        guard let generator = UUIDv1CandidateGenerator(processInstanceId: instance.processInstanceId) else {
+            probeResult = ProbeResult(ok: false, taskId: nil, candidateIndex: nil, elapsed: 0, message: "processInstanceId 不是合法的 UUIDv1，无法按 B 方案推算 taskId")
             return
         }
         guard !token.isEmpty else {
@@ -164,15 +169,21 @@ final class LeaveDetailViewModel: ObservableObject {
             return
         }
 
+        let trimmedDesc = approveDesc.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalDesc = trimmedDesc.isEmpty ? "完成审批" : trimmedDesc
+        let processInstanceId = instance.processInstanceId
+        let total = generator.total
+        let waveSize = UUIDv1CandidateGenerator.concurrency
+
         isProbing = true
         tried = 0
-        totalCandidates = generator.total
+        totalCandidates = total
         probeElapsed = 0
-        probeNote = "探测中…"
+        probeTier = "A 层"
+        probeNote = "A 层：预测 N=46 · dm 10–200（\(generator.tierACount) 个）"
         probeResult = nil
         verifiedStatus = nil
 
-        let processInstanceId = instance.processInstanceId
         let start = Date()
         probeTask = Task { [weak self] in
             guard let self else { return }
@@ -180,41 +191,44 @@ final class LeaveDetailViewModel: ObservableObject {
             var consecutiveNetworkErrors = 0
             var totalNetworkErrors = 0
             var stop = false
-            var hitTaskId: String?
-            var hitIndex: Int?
+            var hitCandidate: UUIDv1Candidate?
             var unauthorized = false
             var lastUIUpdate = Date.distantPast
-            let waveSize = 20
 
-            while next < generator.total && !stop && !Task.isCancelled {
+            while next < total && !stop && !Task.isCancelled {
                 let startIndex = next
-                let endIndex = min(startIndex + waveSize, generator.total)
-                let results = await withTaskGroup(of: (Int, CompleteProbeOutcome).self) { group -> [(Int, CompleteProbeOutcome)] in
-                    for index in startIndex..<endIndex {
-                        guard let candidate = generator.candidate(at: index) else { continue }
+                let endIndex = min(startIndex + waveSize, total)
+                var wave: [(Int, UUIDv1Candidate)] = []
+                wave.reserveCapacity(endIndex - startIndex)
+                for index in startIndex..<endIndex {
+                    if let candidate = generator.candidate(at: index) {
+                        wave.append((index, candidate))
+                    }
+                }
+
+                let results = await withTaskGroup(of: (Int, UUIDv1Candidate, CompleteProbeOutcome).self) { group -> [(Int, UUIDv1Candidate, CompleteProbeOutcome)] in
+                    for (index, candidate) in wave {
                         group.addTask {
                             let outcome = await MayAPI.shared.probeCompleteTask(
                                 processInstanceId: processInstanceId,
-                                taskId: candidate,
-                                token: token
+                                taskId: candidate.taskId,
+                                token: token,
+                                approveDesc: finalDesc
                             )
-                            return (index, outcome)
+                            return (index, candidate, outcome)
                         }
                     }
-                    var collected: [(Int, CompleteProbeOutcome)] = []
+                    var collected: [(Int, UUIDv1Candidate, CompleteProbeOutcome)] = []
                     for await item in group {
                         collected.append(item)
                     }
                     return collected.sorted { $0.0 < $1.0 }
                 }
 
-                for (index, outcome) in results {
+                for (_, candidate, outcome) in results {
                     switch outcome {
                     case .hit:
-                        if hitTaskId == nil {
-                            hitTaskId = generator.candidate(at: index)
-                            hitIndex = index + 1
-                        }
+                        if hitCandidate == nil { hitCandidate = candidate }
                         stop = true
                     case .unauthorized:
                         unauthorized = true
@@ -233,7 +247,10 @@ final class LeaveDetailViewModel: ObservableObject {
                 }
 
                 next = endIndex
-                self.tried = min(next, generator.total)
+                self.tried = min(next, total)
+
+                let activeIndex = min(max(next - 1, 0), total - 1)
+                self.probeTier = generator.tierTitle(at: activeIndex)
 
                 let now = Date()
                 let elapsed = now.timeIntervalSince(start)
@@ -241,8 +258,8 @@ final class LeaveDetailViewModel: ObservableObject {
                     self.probeElapsed = elapsed
                     let rate = elapsed > 0 ? Double(self.tried) / elapsed : 0
                     self.probeNote = String(
-                        format: "已尝试 %ld / %ld 个候选 · %.1f 个/秒 · 网络错误 %ld",
-                        self.tried, generator.total, rate, totalNetworkErrors
+                        format: "%@：已尝试 %ld / %ld 个候选（%.1f 个/秒）· 网络错误 %ld",
+                        self.probeTier, self.tried, total, rate, totalNetworkErrors
                     )
                     lastUIUpdate = now
                 }
@@ -262,32 +279,49 @@ final class LeaveDetailViewModel: ObservableObject {
             if Task.isCancelled {
                 self.probeResult = ProbeResult(
                     ok: false, taskId: nil, candidateIndex: nil, elapsed: elapsed,
-                    message: "已取消探测（已尝试 \(self.tried) 个候选）"
+                    message: "已取消探测（已尝试 \(self.tried) 个候选）",
+                    requests: self.tried
                 )
                 AuditLog.shared.addEvent("审批验证已取消：pid=\(processInstanceId) tried=\(self.tried)")
                 return
             }
 
-            if let taskId = hitTaskId, let index = hitIndex {
+            if let candidate = hitCandidate {
+                let tierNote = Self.candidateDescription(candidate)
                 self.probeResult = ProbeResult(
-                    ok: true, taskId: taskId, candidateIndex: index, elapsed: elapsed,
-                    message: "命中 taskId：\(taskId)（第 \(index) 个候选，用时 \(String(format: "%.2f", elapsed))s）"
+                    ok: true, taskId: candidate.taskId, candidateIndex: candidate.sequence, elapsed: elapsed,
+                    message: "命中 taskId：\(candidate.taskId)（\(tierNote)，第 \(candidate.sequence) 个候选，用时 \(String(format: "%.2f", elapsed))s，approveDesc=\(finalDesc)）",
+                    tier: candidate.tier, dm: candidate.dm, n: candidate.n, requests: self.tried
                 )
-                AuditLog.shared.addEvent("审批验证命中：pid=\(processInstanceId) taskId=\(taskId) candidate=\(index) elapsed=\(String(format: "%.2f", elapsed))s")
+                let nText = candidate.n.map { String($0) } ?? "-"
+                AuditLog.shared.addEvent("审批验证命中：pid=\(processInstanceId) taskId=\(candidate.taskId) tier=\(candidate.tier) dm=\(candidate.dm) N=\(nText) candidate=\(candidate.sequence) elapsed=\(String(format: "%.2f", elapsed))s desc=\(finalDesc)")
                 await self.verifyAfterProbe(token: token)
             } else if unauthorized {
                 self.probeResult = ProbeResult(
                     ok: false, taskId: nil, candidateIndex: nil, elapsed: elapsed,
-                    message: "Token 失效（401），已停止探测"
+                    message: "Token 失效（401），已停止探测",
+                    requests: self.tried
                 )
                 AuditLog.shared.addEvent("审批验证中止：token 失效 pid=\(processInstanceId) tried=\(self.tried)")
             } else {
                 self.probeResult = ProbeResult(
                     ok: false, taskId: nil, candidateIndex: nil, elapsed: elapsed,
-                    message: "未命中候选（已尝试 \(self.tried) 个）。目标可能已修复，或 taskId 不可预测；可调大候选窗口后重试"
+                    message: "未命中候选（已尝试 \(self.tried) 个，A/B/C 三层已扫完）。目标可能已修复，或 taskId 生成规则变化",
+                    requests: self.tried
                 )
                 AuditLog.shared.addEvent("审批验证未命中：pid=\(processInstanceId) tried=\(self.tried) elapsed=\(String(format: "%.2f", elapsed))s")
             }
+        }
+    }
+
+    private static func candidateDescription(_ candidate: UUIDv1Candidate) -> String {
+        switch candidate.tier {
+        case "A":
+            return "A 层 · dm=\(candidate.dm) · N=46 · subtick=\(candidate.tick)"
+        case "B":
+            return "B 层 · dm=\(candidate.dm) · N=\(candidate.n ?? 0) · subtick=\(candidate.tick)"
+        default:
+            return "C 层 · dm=\(candidate.dm) · subtick=\(candidate.tick)"
         }
     }
 

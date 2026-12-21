@@ -50,7 +50,7 @@ TEAM_ID=XXXXXXXXXX DEFAULT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx sh scripts/bui
 仓库已带 `.github/workflows/unsigned-ipa.yml`：
 
 1. 把 `五月花查询-iOS/` 推送到 GitHub 仓库（main/master 分支，或手动触发 Actions）。
-2. Actions 在 `macos-15-intel` 运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。
+2. Actions 在 `xcode-27` 运行器（Xcode 27 + iOS 27 SDK）运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。用 Xcode 27 / iOS 27 SDK 构建后，系统 `TabView` 在 iOS 26/27 上自动呈现官方 Liquid Glass 悬浮底栏；旧系统回退为经典底栏。
 3. 在 Windows / macOS / Linux 上用 **Sideloadly**、**AltStore**、**爱思助手** 等工具打开该 IPA，登录自己的 Apple ID 完成签名安装。
    - 免费 Apple ID：7 天有效期，最多 3 个 App，需在设备上信任开发者证书（设置 → 通用 → VPN 与设备管理）。
    - 付费开发者账号：1 年有效期；若设备 UDID 未加入描述文件，仍可用 Sideloadly 的“签名 + 安装”流程。
@@ -85,6 +85,7 @@ sh scripts/make_unsigned_ipa.sh
 │  ├─ Models/
 │  │  ├─ JSONValue.swift                  # 通用 JSON 值、扁平化、类型兼容
 │  │  ├─ Models.swift                     # 学生/课程/归寝/教职工/请假模型
+│  │  ├─ LeaveFormModel.swift             # getFormDetail formList 解析（字段/选项/附件/图标）
 │  │  └─ AccountModels.swift              # LoginUser / LoginResult / SavedAccount
 │  ├─ Services/
 │  │  ├─ MayConfig.swift                  # 基础地址、白名单、PII 脱敏、日期格式
@@ -92,27 +93,30 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ SM2Crypto.swift                  # Swift 调用 C 的 SM2 加密封装
 │  │  ├─ KeychainStore.swift              # 可选记住密码（Keychain 通用密码项）
 │  │  ├─ TokenStore.swift                 # 当前 token + 多账号管理（UserDefaults + Keychain）
-│  │  ├─ AppSettings.swift                # 显示完整 PII、候选窗口毫秒、外观偏好
+│  │  ├─ AppSettings.swift                # 显示完整 PII、审批意见 approveDesc、外观偏好
 │  │  ├─ MemoryCache.swift                # 进程内 TTL 缓存（按 token 哈希隔离）
 │  │  ├─ AuditLog.swift                   # 脱敏操作日志（Documents/audit_log.json）
 │  │  ├─ ExportService.swift              # 29 列学生 TSV、7 列教职工 TSV（UTF-8 BOM）
 │  │  ├─ SecureImageLoader.swift          # 图片白名单下载 + 缩略图/全屏查看
-│  │  └─ UUIDv1Candidates.swift           # UUIDv1 解析与候选 taskId 生成
+│  │  └─ UUIDv1Candidates.swift           # B 方案 UUIDv1 三层候选（A 191 / B 13,370 / C 61,696）
 │  ├─ ViewModels/
 │  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出
 │  │  ├─ EmployeeViewModel.swift          # 教职工查询、搜索、分页、导出
-│  │  └─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 20 候选探测
+│  │  └─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 16 三层候选探测
 │  ├─ Views/
-│  │  ├─ RootView.swift                   # 四个 Tab：学生 / 教职工 / 请假 / 设置
-│  │  ├─ StudentQueryView.swift           # insetGrouped：日期/班级/状态筛选、考勤概览、名单、分页
-│  │  ├─ StudentDetailView.swift          # 考勤信息、节次统计、课程考勤、归寝、照片预览
-│  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出
+│  │  ├─ RootView.swift                   # 四个 Tab + 系统原生 TabView 底栏（iOS 26/27 Liquid Glass，tabBarMinimizeBehavior）
+│  │  ├─ StudentQueryView.swift           # 学生页（回改液态玻璃卡片）：筛选栏、统计卡、学生行卡、分页
+│  │  ├─ StudentDetailView.swift          # 学生详情（液态玻璃）：名片区、统计卡、课程考勤、归寝、照片预览
+│  │  ├─ LegacyGlassComponents.swift      # 学生页液态玻璃组件：CardView / StatCard / FilterChip / EmptyState / PaginationBar
+│  │  ├─ LiquidGlass.swift                # Liquid Glass 背景与 glassSurface / 按钮样式（iOS 26+ 走原生 glassEffect）
+│  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出（原生 List）
 │  │  ├─ LeaveConsoleView.swift           # 分段筛选 + 我发起的流程列表
-│  │  ├─ LeaveDetailView.swift            # 流程信息、审批节点、表单、审批验证与进度
-│  │  ├─ LogsSettingsView.swift           # 外观、账号、健康检查、脱敏开关、候选窗口、日志
+│  │  ├─ LeaveDetailView.swift            # 流程信息、审批节点、请假表单（美化）、B 方案审批验证与进度
+│  │  ├─ LeaveFormView.swift              # 请假表单字段行（紧凑 LabeledContent / 长文本块 / 附件链接）
+│  │  ├─ LogsSettingsView.swift           # 外观、账号、健康检查、脱敏开关、审批意见与三层策略、日志
 │  │  ├─ LoginView.swift                  # 小程序账号登录（SM2 加密密码，原生 Form）
 │  │  ├─ TokenSheet.swift                 # 账号管理 + 手动 Token 弹窗（原生 List）
-│  │  └─ Components.swift                 # PreviewRow / StatusText / PlaceholderRow / MetricCell / 分页 / 分享面板
+│  │  └─ Components.swift                 # PreviewRow / StatusText / PlaceholderRow / MetricCell / PaginationRow / CopyValueRow / 分享面板
 │  └─ Assets.xcassets/                    # AppIcon（18 个尺寸）与 AccentColor
 ├─ scripts/
 │  ├─ build_ipa.sh                        # 已签名 IPA 一键构建
@@ -151,13 +155,13 @@ node scripts/gen_xcodeproj.js
 | FR-08b 教职工导出 | 二次确认后导出 `教职工信息.txt`：UTF-8 BOM、7 列 TSV、按当前筛选结果；通过系统分享面板保存/发送 |
 | FR-09 导出 | 学生导出 `学生考勤归寝-YYYY-MM-DD.txt`：29 列 TSV、UTF-8 BOM、带二次确认；第 21–28 列来自已打开过的学生详情缓存（未打开留空） |
 | FR-10 流程列表 | `queryInitiatedTaskList`（`current/size=100/descs=startTime/tenantId=wyh_jsxy`），显示流程名、状态、`processInstanceId`、提交时间、`reportStatus`、`result` |
-| FR-11 节点与表单 | `formatStartNodeShow` 展示节点名称、状态、说明、审批人姓名/状态/时间/operType、审批意见；`getFormDetail` 将返回 JSON 扁平化为键值列表展示 |
-| FR-12 审批验证 | 仅 `status=1` 且二次确认后可执行；UUIDv1 解析 + 候选生成 + 并发 20 探测 `completeTask`，命中即停；进度、已用时间、速率、网络错误数；401 立即停止；连续网络错误 ≥10 暂停 5s；成功/失败后写日志；成功后刷新列表、节点并校验 `status=2 && result=1` |
+| FR-11 节点与表单 | `formatStartNodeShow` 展示节点名称、状态、说明、审批人姓名/状态/时间/operType、审批意见；`getFormDetail` 由 `LeaveFormParser` 解析 `formList`：label/name/title、type、props.value、props.options（键值映射）、附件（UploadImage/UploadFile）、HTML 清理，隐藏字段（perm=H）与只读空字段跳过；`LeaveFormFieldRow` 用原生紧凑 `LabeledContent` / 长文本块 / 附件链接展示 |
+| FR-12 审批验证 | 仅 `status=1` 且二次确认后可执行；按 B 方案由 UUIDv1 解析 node/clockSeq/毫秒/subtick，A 层（dm 10–200, N=46, 191 个）→ B 层（dm 10–200, N 20–90 除 46, 13,370 个）→ C 层（dm 10–250, subtick 0–255, 61,696 个）共 75,257 个候选，并发 16 探测 `completeTask(approveResult=true, approveDesc=审批意见)`（默认「完成审批」，设置页可改），命中即停；进度显示当前层级、已尝试/总数、速率、网络错误数；401 立即停止；连续网络错误 ≥10 暂停 5s；成功/失败后写日志；成功后刷新列表、节点并校验 `status=2 && result=1` |
 | FR-13 审计日志 | 每次接口请求记录方法、路径、耗时、业务码/HTTP 状态、脱敏消息；审批验证记录命中/未命中/取消；日志页展示并可清空；不记录 token/PII |
 | FR-14 缓存与刷新 | TTL：学生 180s、课程/归寝 60s、班级 600s、教职工 300s、流程 30s；下拉刷新与刷新按钮强制更新；设置页清空内存缓存 |
 | FR-15 设置 | 版本、Bundle ID、服务地址、Token 来源、接口检查、清缓存、清日志、导出目录说明 |
 
-视觉：主色 `#1D4ED8`，卡片式响应式布局，适配 iPhone / iPad 竖横屏。
+视觉：学生页液态玻璃卡片主色 `#1D4ED8`；其余页原生简洁风格主色 `.indigo`；底栏为系统原生 TabView（iOS 26/27 上为官方 Liquid Glass 悬浮底栏），适配 iPhone / iPad 竖横屏。
 
 ---
 
@@ -178,23 +182,33 @@ node scripts/gen_xcodeproj.js
 - 操作日志对 18 位身份证、11 位手机号、`token=...` 形式做正则脱敏。
 - 图片加载仅允许 HTTPS + `jxfwlvroad1.oss-cn-chengdu.aliyuncs.com` 白名单，校验 `image/*` 与 12MB 上限，不经过第三方代理，避免 SSRF。
 
-### 4.3 审批候选 taskId 推算
+### 4.3 审批候选 taskId 推算（B 方案：Flowable UUIDv1 预测）
 
-`UUIDv1Candidates.swift` 与规格书 5.7 完全一致：
+依据 `../B方案-UUIDv1预测审批绕过-详细文档.md`，`UUIDv1Candidates.swift` 实现三层枚举：
 
-- 解析 `processInstanceId` 的 60 位时间戳（100ns tick）、12 位 node、4 位 clockSeq，校验版本位为 1；
-- 同毫秒候选：`ts + j`，`j = 0...(9999 - sub)`；
-- 后续毫秒：`dm = 1...maxMs`，每秒/毫秒窗口 `k = 0..<256`，`base = (ms0 + dm) * 10000 + EPOCH`；
-- 默认窗口 300ms，共约 8.6 万个候选；并发 20，命中（业务码 200）即停。
+- 解码 `processInstanceId`：`ts = (time_hi << 48) | (time_mid << 32) | time_low`，`unix_ms = (ts - EPOCH) / 10000`，`subtick S = (ts - EPOCH) % 10000`，`node = hex[20..32]`，`clockSeq = hex[16..20]`；校验版本位为 1；
+- 候选 subtick = `(S + N) mod 256`，候选时间戳 = `(M + dm) * 10000 + EPOCH + 候选 subtick`，按 `time_low-time_mid-time_hi` 顺序格式化；
+- 三层顺序枚举（与 `fast_approve.js` 一致）：
 
-**算法验证**（用规格书附录 B 的实测样例在 Node 中复算）：
+| 层 | 范围 | 候选数 | 说明 |
+|---|---|---:|---|
+| A | `dm=10..200`，`N=46`（每毫秒 1 个） | 191 | 预测 subtick，命中概率最高 |
+| B | `N=20..90`（除 46）× `dm=10..200` | 13,370 | N 受并发 UUID 影响漂移时兜底 |
+| C | `dm=10..250` × subtick `0..255` | 61,696 | 最终全扫兜底 |
+| 合计 | | 75,257 | 并发 16（≤20），命中即停 |
+
+- `approveDesc` 默认「完成审批」（原 `bypass-test` 已停用），可在设置页「请假审批验证」自定义；
+- 进度面板显示当前层级（A 层 / B 层 / C 层）、已尝试 / 总候选数、速率、网络错误数，命中结果附带层级、`dm`、`N`、请求次数。
+
+**算法验证**（`scripts/verify_project.js` 在 Node 中复算第一单实测样例）：
 
 ```text
 processInstanceId: ab3c020b-fd55-11f1-985f-0242e8360eea
-文档命中 taskId:   ab483739-fd55-11f1-985f-0242e8360eea
-时间戳差:          800,046 ticks = 80.0046 ms
-300ms 窗口候选数:  86,661
-命中位置:          第 30,271 个候选（文档记录约第 30,331 次，同量级）
+解码:               ms=1797867981208, subtick=139, node=0242e8360eea, clockSeq=985f
+A 层命中:           dm=80, N=46, subtick=(139+46)&0xff=185
+命中 taskId:        ab483739-fd55-11f1-985f-0242e8360eea（第 71 个候选）
+B 层首候选:         dm=10, N=20, subtick=159 → ab3d88bf-fd55-11f1-985f-0242e8360eea
+C 层末候选:         dm=250, subtick=255 → ab62281f-fd55-11f1-985f-0242e8360eea
 ```
 
 ### 4.4 导出格式
@@ -235,17 +249,17 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 - **账号存储**：账号列表与 token/用户资料保存于 `UserDefaults("mayAccounts" / "mayActiveAccountId" / "mayToken")`；勾选「记住密码」时密码写入 Keychain（service `com.may.studentquery.accounts`，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），日志与导出文件不含密码。
 - **账号管理入口**：学生页右上角钥匙按钮；设置页「账号管理与登录」。支持切换账号（token 变化后各 Tab 自动重新加载）、重新登录当前账号（预填账号与已保存密码）、删除账号（同步删 Keychain 密码）、手动 Token 模式。
 
-### 4.7 原生简洁 UI（对照 MayQueryPreview）
+### 4.7 界面：学生液态玻璃 + 其余原生简洁 + iOS 27 原生液态玻璃底栏
 
-- 设计参照 `../MayQueryPreview/`（离线 SwiftUI 样稿），照搬其原生 iOS 视觉：
-  - 四个 Tab：学生 / 教职工 / 请假 / 设置，图标 `graduationcap` / `person.2` / `calendar` / `gearshape`，主色 `.indigo`（AccentColor 同步为 `#5856D6`）；
-  - 主页面统一 `List` + `.listStyle(.insetGrouped)`，大标题导航、`.searchable` 原生搜索栏、`.scrollDismissesKeyboard(.interactively)`；
-  - 学生页：`Section("筛选")` 内 DatePicker + 班级菜单 Picker + 状态菜单 Picker；`Section("考勤概览")` 四个 `MetricCell`（正常/迟到/请假/缺卡节次）+ footer（筛选人数、迟到合计、更新时间）；学生名单用 `PreviewRow` + `StatusText`，底部 `PaginationRow`；
-  - 教职工页：名录 `PreviewRow`（姓名 + 脱敏证件/手机号），详情页 `List` 内 `CopyValueRow` 可复制字段；
-  - 请假页：`Segmented Picker` 筛选（全部/进行中/已结束，辅助功能大字号自动转菜单），`PreviewRow` 列表；详情页分区展示流程信息、节点、表单、审批验证；
-  - 设置页：`Form`，首项「外观」（跟随系统 / 浅色 / 深色，`AppSettings.appearance` 持久化，根视图 `.preferredColorScheme` 生效）；
-  - 登录页 `Form`、账号管理 `List`，沿用 `.borderedProminent` 主按钮与 `.swipeActions` 左滑删除。
-- 组件集中在 `Components.swift`：`PreviewRow`、`StatusText`、`PlaceholderRow`、`MetricCell`、`PaginationRow`、`CopyValueRow`、`ErrorBanner`、`LoadingRow`、`ShareSheet`。
+- **学生页（回改版）**：恢复液态玻璃卡片风格——`LiquidGlassBackground` 光斑背景、`CardView`/`StatCard`/`FilterChip`/`StudentRowCard`/`PaginationBar`；顶部日期 + 班级/状态菜单筛选，6 个统计卡（筛选人数、正常/迟到/请假/缺卡节次、迟到分钟），学生行卡显示序号、姓名、脱敏身份证、班级、节次统计与状态徽标；`LiquidGlass.swift` 在 Xcode 26+/iOS 26+ 走原生 `.glassEffect`，旧系统回退 `ultraThinMaterial` 高光描边。学生详情页同步恢复名片区、9 个统计卡、课程考勤卡、归寝卡与全屏图片预览。
+- **教职工 / 请假 / 设置 / 登录 / 账号管理**：沿用 `MayQueryPreview` 的原生简洁风格——`List` + `.listStyle(.insetGrouped)` / `Form`、大标题、`.searchable`、`.segmented` 筛选、`PreviewRow` + `StatusText`、空态 `PlaceholderRow`、`CopyValueRow`、`.borderedProminent` 主按钮、`.swipeActions` 左滑删除；主色 `.indigo`（AccentColor `#5856D6`），设置页「外观」支持跟随系统 / 浅色 / 深色。
+- **请假详情的请假表单（美化）**：`LeaveFormParser` 解析 `getFormDetail.formList`（label/name/title、type、props.value、props.options、附件、HTML 清理、隐藏字段过滤），`LeaveFormFieldRow` 按值长度自动选择：
+  - 短值：原生 `LabeledContent` 两列布局（图标 + 字段名 / 右对齐值，可长按选择）；
+  - 长文本：字段图标 + 标签 + 多行正文；
+  - 附件：`paperclip` 链接（HTTPS 可点击打开）；
+  - 无 `formList` 时回退为扁平键值列表；表头显示「共 N 项」。
+- **iOS 27 原生官方液态玻璃底栏**：`RootView` 使用系统 `TabView` 标准 tab（`学生 / 教职工 / 请假 / 设置`），不绘制自定义底栏背景；GitHub Actions 改用 `xcode-27` 运行器（Xcode 27 + iOS 27 SDK）构建，应用在 iOS 26/27 上由系统自动呈现官方 Liquid Glass 悬浮玻璃底栏，并通过 `tabBarMinimizeBehavior(.onScrollDown)` 支持下滑收起（`#if compiler(>=6.2)` + `if #available(iOS 26.0, *)`，旧系统自动回退经典底栏）。工程部署目标保持 iOS 16.0。
+- **云构建**：`.github/workflows/unsigned-ipa.yml` 使用 `runs-on: xcode-27`，其余步骤不变。
 
 ---
 
@@ -257,7 +271,7 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-01a 账号登录 | 右上角钥匙 → 登录小程序账号，输入账号密码 | 密码经 SM2 加密后登录成功；显示姓名/角色/班级；token 自动生效，各页自动刷新 |
 | TC-01b 账号管理 | 登录第二个账号 → 账号管理里切换、重新登录、删除 | 当前账号高亮；切换后 token 与数据随之变化；删除当前账号自动切到下一个或清空；Keychain 密码同步清除 |
 | TC-01c 记住密码 | 勾选记住密码登录 → 退出后重新打开登录页 | 账号与密码自动预填（来自 Keychain）；取消勾选后再次登录会删除已存密码 |
-| TC-01d 界面风格 | 浏览学生/教职工/请假/设置/登录/账号管理页，并切换 设置 → 外观 | 四 Tab 原生 insetGrouped 列表、indigo 主色、预览稿同款行/状态/概览/空态；外观切换立即生效并在重启后保留 |
+| TC-01d 界面风格 | 浏览学生/教职工/请假/设置/登录/账号管理页，并切换 设置 → 外观 | 学生页为液态玻璃卡片（筛选栏/统计卡/学生行卡/分页）；其余页为原生 insetGrouped/Form；iOS 26/27 真机上底栏为系统官方 Liquid Glass 悬浮玻璃底栏且下滑可收起；外观切换立即生效并在重启后保留 |
 | TC-02 学生列表 | 学生页选 2026-12-21，刷新 | 共 3,572 条，18 页并发拉取；统计卡：正常/迟到/请假/缺卡节次合计与迟到分钟正确 |
 | TC-03 筛选 | 搜索“张”、班级“预科2班”、状态“缺卡” | 列表、人数、统计卡同步变化；翻页重置到第 1 页 |
 | TC-04 学生详情 | 点击任一学生 | 名片区、汇总卡、课程考勤、归寝记录加载完成 |
@@ -270,13 +284,13 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-08 Token 失效 | 填入无效 token | 提示“Token 失效”，列表清空，可重新设置 |
 | TC-09 图片白名单 | 修改/构造非白名单图片 URL（可在调试时构造） | 返回“图片地址不在允许的主机列表”，显示加载失败占位 |
 | TC-10 请假列表 | 请假 Tab | 显示流程名、状态、时间、processInstanceId |
-| TC-11 节点展示 | 选中审批中流程 | 时间线显示节点、审批人姓名/状态、审批意见；表单键值展示完整 |
-| TC-12 审批验证 | 点击“尝试审批验证”→ 二次确认 | 进度推进，命中 taskId 即停；校验 status=2/result=1；日志新增命中记录 |
-| TC-13 审批验证失败态 | 对已结束/已撤回流程 | Button 禁用；代码层同样拦截并提示“不需要/不能审批验证” |
+| TC-11 节点展示 | 选中审批中流程 | 时间线显示节点、审批人姓名/状态、审批意见；请假表单按字段美化展示（短值两列、长文本多行、附件链接），隐藏字段不显示 |
+| TC-12 审批验证 | 点击“尝试审批验证”→ 二次确认 | 确认框显示 approveDesc（默认「完成审批」）与三层候选；进度显示当前层级（A/B/C）与 x/75,257；命中 taskId 即停并显示层级/dm/N/请求次数；校验 status=2/result=1；日志新增命中记录；审批意见栏显示「完成审批」 |
+| TC-13 审批验证失败态 | 对已结束/已撤回流程，或 processInstanceId 非 UUIDv1 | Button 禁用；代码层同样拦截并提示无需审批验证 / 不是合法 UUIDv1 |
 | TC-14 二次确认取消 | 弹窗点取消 | 不发送任何 completeTask 请求 |
 | TC-15 缓存刷新 | 刷新按钮 / 下拉刷新 | 重新请求上游，`fetchedAt` 更新 |
 
-非功能：首屏 3,572 条 18 页并发 6（约 10s 内，4G）；缓存命中即时；审批探测 300ms 窗口 8.6 万候选并发 20（实测约 2 分钟，命中即停）。
+非功能：首屏 3,572 条 18 页并发 6（约 10s 内，4G）；缓存命中即时；审批探测 B 方案三层共 75,257 个候选（A 191 / B 13,370 / C 61,696），并发 16，命中即停（A 层命中一般 <1s）。
 
 ---
 
@@ -295,10 +309,10 @@ iOS 应用沙盒不允许直接写系统公共目录。文件在“文件”App 
 仅允许 OSS 白名单 HTTPS 主机；若 OSS 返回非 `image/*` 或 >12MB 会被拒绝。确认 token 有效后重新打开详情；图片缓存可在设置页清空。
 
 **Q5：审批验证一直未命中？**
-确认流程 `status=1`；确认 `processInstanceId` 为 UUIDv1（第 13 位为 `1`）；确认命中的 taskId 在提交后 300ms 窗口内创建；可把候选窗口调到 1000ms 再试。若目标已改用随机 UUIDv4，属于规格书标注的“已修复”预期。
+确认流程 `status=1`；确认 `processInstanceId` 为 UUIDv1（第 13 位为 `1`）；B 方案 A 层覆盖 dm 10–200、N=46，B 层覆盖 N 20–90，C 层全量兜底（共 75,257 个候选）。若仍未命中，说明 N 明显超出 20–90、dm 超过 250，或服务端已改用随机 UUIDv4 / 其它 ID 生成器（属于“已修复”预期）。
 
 **Q6：iOS 版本要求？**
-工程部署目标 iOS 16.0；使用 Xcode 15 及以上即可。若需支持 iOS 15，需把 `NavigationStack` 替换为 `NavigationView` 并调整部分 iOS 16 API。
+工程部署目标 iOS 16.0；云构建使用 `xcode-27` 运行器（Xcode 27 + iOS 27 SDK）以启用 iOS 26/27 官方 Liquid Glass 底栏与原生 `glassEffect`。用旧版 Xcode 打开时，底栏与玻璃效果自动回退为经典样式（代码含 `#if compiler(>=6.2)` 与 `if #available(iOS 26.0, *)` 分支）。
 
 **Q7：Android 上能直接打 IPA 吗？**
 IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `MayQuery.xcodeproj` 与两套构建脚本、GitHub Actions 工作流；在 Android 上把目录推到 GitHub 触发 Actions 即可拿到未签名 IPA，再用 Sideloadly（Android 无法运行，需 Windows/macOS/Linux）或他人设备签名安装。

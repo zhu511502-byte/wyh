@@ -30,7 +30,7 @@ final class AppSettings: ObservableObject {
 
     enum Keys {
         static let showFullPII = "showFullPII"
-        static let candidateWindowMs = "candidateWindowMs"
+        static let approveDesc = "approveDesc"
         static let appearance = "appearance"
     }
 
@@ -41,9 +41,9 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(showFullPII, forKey: Keys.showFullPII) }
     }
 
-    /// 审批候选窗口（毫秒），默认 300ms。
-    @Published var candidateWindowMs: Int {
-        didSet { defaults.set(candidateWindowMs, forKey: Keys.candidateWindowMs) }
+    /// 审批验证的审批意见（approveDesc），默认「完成审批」。
+    @Published var approveDesc: String {
+        didSet { defaults.set(approveDesc, forKey: Keys.approveDesc) }
     }
 
     /// 界面外观偏好。
@@ -53,8 +53,8 @@ final class AppSettings: ObservableObject {
 
     private init() {
         self.showFullPII = defaults.bool(forKey: Keys.showFullPII)
-        let stored = defaults.integer(forKey: Keys.candidateWindowMs)
-        self.candidateWindowMs = stored == 0 ? 300 : min(max(stored, 10), 3000)
+        let storedDesc = (defaults.string(forKey: Keys.approveDesc) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        self.approveDesc = storedDesc.isEmpty ? "完成审批" : storedDesc
         let storedAppearance = defaults.string(forKey: Keys.appearance) ?? ""
         self.appearance = AppAppearance(rawValue: storedAppearance) ?? .system
     }

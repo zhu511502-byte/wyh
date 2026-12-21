@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 extension Color {
-    static let mayPrimary = Color.indigo
+    static let mayPrimary = Color(red: 29.0 / 255.0, green: 78.0 / 255.0, blue: 216.0 / 255.0)
     static let mayBackground = Color(UIColor.systemGroupedBackground)
     static let mayCard = Color(UIColor.secondarySystemGroupedBackground)
 }

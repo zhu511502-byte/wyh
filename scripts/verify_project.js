@@ -72,14 +72,14 @@ check('Info.plist 显示名', plist.includes('<string>五月花查询</string>')
 check('Info.plist 注入 MAYDefaultToken', plist.includes('<key>MAYDefaultToken</key>') && plist.includes('$(MAY_DEFAULT_TOKEN)'));
 check('Info.plist 版本变量', plist.includes('$(MARKETING_VERSION)') && plist.includes('$(CURRENT_PROJECT_VERSION)'));
 
-// 6. UUIDv1 候选算法（规格书附录 B 实测向量）
+// 6. B 方案 UUIDv1 候选算法（对照《B方案-UUIDv1预测审批绕过-详细文档.md》）
 const EPOCH = 0x01b21dd213814000n;
 function parseUuidV1(uuid) {
   const h = uuid.toLowerCase().replace(/-/g, '');
   const timeLow = BigInt('0x' + h.slice(0, 8));
   const timeMid = BigInt('0x' + h.slice(8, 12));
   const timeHi = BigInt('0x' + h.slice(12, 16)) & 0x0fffn;
-  return { ts: (timeHi << 48n) | (timeMid << 32n) | timeLow, node: h.slice(20), clockSeq: h.slice(16, 20), version: h[12] };
+  return { ts: (timeHi << 48n) | (timeMid << 32n) | timeLow, node: h.slice(20), clockSeq: h.slice(16, 20), version: h[12], hex: h };
 }
 function hex(v, w) { return v.toString(16).padStart(w, '0'); }
 function formatUuidV1(ts, node, clockSeq) {
@@ -88,37 +88,56 @@ function formatUuidV1(ts, node, clockSeq) {
   const hi = (ts >> 48n) & 0x0fffn;
   return `${hex(low, 8)}-${hex(mid, 4)}-1${hex(hi, 3)}-${clockSeq}-${node}`;
 }
-function candidateIter(pid, maxMs) {
-  const { ts, node, clockSeq, version } = parseUuidV1(pid);
-  if (version !== '1') return null;
+function bPlanGenerator(pid) {
+  const { ts, node, clockSeq, version, hex: h } = parseUuidV1(pid);
+  if (version !== '1' || h.length !== 32) return null;
   const delta = ts - EPOCH;
+  const ms = delta / 10000n;
   const sub = Number(delta % 10000n);
-  const ms0 = delta / 10000n;
-  const same = 10000 - sub;
-  const total = same + maxMs * 256;
+  const tiers = { A: 191, B: 70 * 191, C: 241 * 256 };
+  const total = tiers.A + tiers.B + tiers.C;
   return {
-    total,
+    ms, sub, node, clockSeq, tiers, total,
     at(index) {
-      if (index < same) return formatUuidV1(ts + BigInt(index), node, clockSeq);
-      const rest = index - same;
-      const dm = Math.floor(rest / 256) + 1;
-      const k = rest % 256;
-      if (dm > maxMs) return null;
-      const base = (ms0 + BigInt(dm)) * 10000n + EPOCH;
-      return formatUuidV1(base + BigInt(k), node, clockSeq);
+      if (index < 0 || index >= total) return null;
+      if (index < tiers.A) {
+        const dm = 10 + index;
+        const n = 46;
+        const tick = (sub + n) & 0xff;
+        return { tier: 'A', dm, n, tick, taskId: formatUuidV1((ms + BigInt(dm)) * 10000n + EPOCH + BigInt(tick), node, clockSeq), sequence: index + 1 };
+      }
+      if (index < tiers.A + tiers.B) {
+        const j = index - tiers.A;
+        const raw = Math.floor(j / 191);
+        let n = 20 + raw;
+        if (n >= 46) n += 1;
+        const dm = 10 + (j % 191);
+        const tick = (sub + n) & 0xff;
+        return { tier: 'B', dm, n, tick, taskId: formatUuidV1((ms + BigInt(dm)) * 10000n + EPOCH + BigInt(tick), node, clockSeq), sequence: index + 1 };
+      }
+      const k = index - tiers.A - tiers.B;
+      const dm = 10 + Math.floor(k / 256);
+      const tick = k % 256;
+      return { tier: 'C', dm, n: null, tick, taskId: formatUuidV1((ms + BigInt(dm)) * 10000n + EPOCH + BigInt(tick), node, clockSeq), sequence: index + 1 };
     },
   };
 }
 const pid = 'ab3c020b-fd55-11f1-985f-0242e8360eea';
 const knownHit = 'ab483739-fd55-11f1-985f-0242e8360eea';
-const gen = candidateIter(pid, 300);
-let hitIndex = -1;
-for (let i = 0; i < gen.total; i++) {
-  if (gen.at(i) === knownHit) { hitIndex = i; break; }
+const gen = bPlanGenerator(pid);
+check('B 方案 UUIDv1 解码：PID 毫秒与 subtick', !!gen && gen.ms === 1797867981208n && gen.sub === 139, gen ? `ms=${gen.ms} sub=${gen.sub}` : 'null');
+check('B 方案 PID 自检：format(ts) 还原 processInstanceId', !!gen && formatUuidV1(parseUuidV1(pid).ts, gen.node, gen.clockSeq) === pid);
+check('B 方案三层候选数量：A 191 / B 13,370 / C 61,696 / 合计 75,257', !!gen && gen.tiers.A === 191 && gen.tiers.B === 13370 && gen.tiers.C === 61696 && gen.total === 75257, gen ? JSON.stringify(gen.tiers) : 'null');
+let hit = null;
+if (gen) {
+  for (let i = 0; i < gen.total; i++) {
+    const c = gen.at(i);
+    if (c.taskId === knownHit) { hit = c; break; }
+  }
 }
-check('UUIDv1 候选可复现规格书命中 taskId（300ms 窗口）', hitIndex >= 0, `hitIndex=${hitIndex}`);
-check('UUIDv1 候选总数在 8 万量级', gen.total > 70000 && gen.total < 90000, `total=${gen.total}`);
-check('拒绝 UUIDv4', candidateIter('550e8400-e29b-41d4-a716-446655440000', 300) === null);
+check('B 方案复现第一单命中：A 层 dm=80 N=46 subtick=185 第 71 个候选', !!hit && hit.tier === 'A' && hit.dm === 80 && hit.n === 46 && hit.tick === 185 && hit.sequence === 71, JSON.stringify(hit));
+check('B 方案 A→B→C 顺序首尾候选', !!gen && gen.at(0).taskId === 'ab3d88d9-fd55-11f1-985f-0242e8360eea' && gen.at(191).tier === 'B' && gen.at(191).n === 20 && gen.at(191).dm === 10 && gen.at(191 + 13370).tier === 'C' && gen.at(gen.total - 1).taskId === 'ab62281f-fd55-11f1-985f-0242e8360eea');
+check('拒绝 UUIDv4', bPlanGenerator('550e8400-e29b-41d4-a716-446655440000') === null);
 
 // 7. 字节/列数检查
 const exportSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/ExportService.swift'), 'utf8');
@@ -127,33 +146,51 @@ check('学生导出 29 列声明', exportSrc.includes('"导出时间"') && expor
 check('教职工导出文件名', exportSrc.includes('教职工信息.txt'));
 check('学生导出文件名', exportSrc.includes('学生考勤归寝-'));
 
-// 8. 登录 / 账号 / 原生简洁 UI（对照 MayQueryPreview）
+// 8. 登录 / 账号 / B 方案 / 界面
 const apiSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/MayAPI.swift'), 'utf8');
 const sm2Src = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/SM2Crypto.swift'), 'utf8');
 const storeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/TokenStore.swift'), 'utf8');
+const uuidSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/UUIDv1Candidates.swift'), 'utf8');
+const leaveVM = fs.readFileSync(path.join(ROOT, 'MayQuery/ViewModels/LeaveViewModel.swift'), 'utf8');
+const leaveDetailSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LeaveDetailView.swift'), 'utf8');
 check('登录接口路径正确', apiSrc.includes('"/auth/may/attendance/login"'));
 check('SM2 公钥与规格一致', sm2Src.includes('04298364ec840088475eae92a591e01284d1abefcda348b47eb324bb521bb03b0b2a5bc393f6b71dabb8f15c99a0050818b56b23f31743b93df9cf8948f15ddb54'));
 check('账号管理已实现', storeSrc.includes('func saveLogin') && storeSrc.includes('func switchTo') && storeSrc.includes('func remove'));
 check('登录页与账号管理页存在', fs.existsSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift')));
 
-// 8b. 预览稿风格：insetGrouped List、原生控件、共享组件、外观偏好
+// 8a. B 方案：三层候选、approveDesc 默认「完成审批」、并发 16
+check('UUIDv1 生成器含三层常量与并发 16', uuidSrc.includes('static let tierAN = 46') && uuidSrc.includes('static let tierBNRange = 20...90') && uuidSrc.includes('static let tierCDm = 10...250') && uuidSrc.includes('static let concurrency = 16') && uuidSrc.includes('tier: "A"') && uuidSrc.includes('tier: "B"') && uuidSrc.includes('tier: "C"'));
+check('approveDesc 默认「完成审批」，已移除 bypass-test', apiSrc.includes('approveDesc: String = "完成审批"') && !apiSrc.includes('bypass-test') && !leaveDetailSrc.includes('bypass-test') && !leaveVM.includes('bypass-test'));
+check('探测逻辑按 A→B→C 顺序并传入 approveDesc', leaveVM.includes('generator.candidate(at: index)') && leaveVM.includes('approveDesc: finalDesc') && leaveVM.includes('generator.tierTitle(at: activeIndex)') && leaveVM.includes('probeTier'));
+check('请假详情显示审批意见与三层候选', leaveDetailSrc.includes('approveDescText') && leaveDetailSrc.includes('generator.tiers') && leaveDetailSrc.includes('approveDesc: approveDescText') && leaveDetailSrc.includes('probeTier'));
+check('旧候选窗口设置已替换为审批意见 + 三层说明', (() => {
+  const t = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LogsSettingsView.swift'), 'utf8');
+  const a = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/AppSettings.swift'), 'utf8');
+  return t.includes('$settings.approveDesc') && t.includes('A 层') && t.includes('B 层') && t.includes('C 层') && !t.includes('candidateWindowMs') && !a.includes('candidateWindowMs') && a.includes('var approveDesc');
+})());
+
+// 8b. 界面：学生页回改液态玻璃卡片；请假表单美化；其余页面原生简洁
 const componentsSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/Components.swift'), 'utf8');
 const rootSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/RootView.swift'), 'utf8');
 const settingsSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/AppSettings.swift'), 'utf8');
 const appSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/MayQueryApp.swift'), 'utf8');
 const studentSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/StudentQueryView.swift'), 'utf8');
+const studentDetailSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/StudentDetailView.swift'), 'utf8');
 const employeeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/EmployeeView.swift'), 'utf8');
 const leaveSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LeaveConsoleView.swift'), 'utf8');
 const settingsViewSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LogsSettingsView.swift'), 'utf8');
+const workflowSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/unsigned-ipa.yml'), 'utf8');
 check('四 Tab：学生 / 教职工 / 请假 / 设置', ['"学生"', '"教职工"', '"请假"', '"设置"'].every((s) => rootSrc.includes(s)));
+check('系统原生 TabView 底栏 + iOS 26/27 收起行为', rootSrc.includes('TabView(selection: $selectedTab)') && rootSrc.includes('.tabBarMinimizeBehavior(.onScrollDown)') && (() => { try { return rootSrc.includes('if #available(iOS 26.0, *)'); } catch (e) { return false; } })());
+check('云构建使用 Xcode 27 运行器（iOS 27 SDK）', workflowSrc.includes('runs-on: xcode-27'));
+check('学生页回改为液态玻璃卡片界面', studentSrc.includes('LiquidGlassBackground()') && studentSrc.includes('StatCard(') && studentSrc.includes('FilterChip(') && studentSrc.includes('PaginationBar(') && studentSrc.includes('StudentRowCard') && studentDetailSrc.includes('LiquidGlassBackground()') && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LegacyGlassComponents.swift')));
+check('教职工/请假页保持 insetGrouped 原生列表', [employeeSrc, leaveSrc].every((s) => s.includes('.listStyle(.insetGrouped)')));
 check('预览通用组件齐全', ['struct PreviewRow', 'struct StatusText', 'struct PlaceholderRow', 'struct MetricCell', 'struct PaginationRow'].every((s) => componentsSrc.includes(s)));
-check('主页面均为 insetGrouped 列表', [studentSrc, employeeSrc, leaveSrc].every((s) => s.includes('.listStyle(.insetGrouped)')));
 check('设置页为 Form + 外观选择', settingsViewSrc.includes('Form {') && settingsViewSrc.includes('$settings.appearance'));
 check('外观偏好接入根视图', settingsSrc.includes('enum AppAppearance') && appSrc.includes('.preferredColorScheme(settings.appearance.colorScheme)'));
 check('Tab 主色为 indigo', rootSrc.includes('.tint(.indigo)') && appSrc.includes('.tint(.indigo)'));
-check('学生页含日期/班级/状态筛选与考勤概览', studentSrc.includes('DatePicker(selection: $vm.selectedDate') && studentSrc.includes('Picker(selection: $vm.classId)') && studentSrc.includes('Picker(selection: $vm.statusFilter)') && studentSrc.includes('考勤概览'));
 check('登录页与账号管理采用原生 Form/List', fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift'), 'utf8').includes('Form {') && fs.readFileSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift'), 'utf8').includes('.listStyle(.insetGrouped)'));
-check('旧液态玻璃文件已移除', !fs.existsSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift')));
+check('请假表单解析器与美化行组件存在', fs.existsSync(path.join(ROOT, 'MayQuery/Models/LeaveFormModel.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LeaveFormView.swift')) && leaveDetailSrc.includes('LeaveFormFieldRow(field: field)') && leaveDetailSrc.includes('LeaveFormParser.fields(from: detail)'));
 
 console.log('');
 if (failures === 0) {

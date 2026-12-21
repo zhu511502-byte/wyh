@@ -16,61 +16,27 @@ struct StudentDetailView: View {
     @State private var previewItem: ImagePreviewItem?
 
     var body: some View {
-        List {
-            Section("考勤信息") {
-                LabeledContent("行政班", value: row.administrativeClassName.isEmpty ? "—" : row.administrativeClassName)
-                if !row.teachingClassName.isEmpty && row.teachingClassName != row.administrativeClassName {
-                    LabeledContent("教学班", value: row.teachingClassName)
-                }
-                LabeledContent("日期", value: row.attendanceDate.isEmpty ? dateString : row.attendanceDate)
-                LabeledContent("状态") {
-                    StatusText(
-                        title: StatusLabels.dayStatusLabel(row.dayStatus, fallback: row.dayStatusDesc),
-                        icon: DayStatusColor.icon(for: row.dayStatus),
-                        color: DayStatusColor.color(for: row.dayStatus)
-                    )
-                }
-                CopyValueRow(
-                    label: "身份证",
-                    value: row.idCard,
-                    displayValue: settings.showFullPII ? row.idCard : PII.idCard(row.idCard),
-                    monospaced: true
-                )
-                CopyValueRow(label: "studentId", value: row.studentId, displayValue: row.studentId, monospaced: true)
-                LabeledContent("节次编号", value: row.periodNumber.isEmpty ? "—" : row.periodNumber)
-            }
+        ScrollView {
+            VStack(spacing: 12) {
+                profileCard
+                summaryGrid
 
-            Section("节次统计") {
-                statRow("应到节次", row.totalCount, "list.number", .indigo)
-                statRow("停课节次", row.suspendedCount, "pause.circle", .gray)
-                statRow("正常节次", row.normalCount, "checkmark.circle", .green)
-                statRow("迟到节次", row.lateCount, "clock", .orange)
-                statRow("请假节次", row.leaveCount, "calendar", .indigo)
-                statRow("缺卡节次", row.missCount, "exclamationmark.circle", .purple)
-                statRow("迟到分钟", row.totalMinutesLate, "timer", .red)
-                statRow("总学时", row.totalHours, "hourglass", .teal)
-            }
-
-            if loading {
-                Section {
+                if loading {
                     LoadingRow(text: "加载课程考勤与归寝记录…")
                 }
-            }
-
-            if let errorMessage {
-                Section {
+                if let errorMessage {
                     ErrorBanner(message: errorMessage, onRetry: {
                         Task { await load(force: true) }
                     })
                 }
+                if let detail {
+                    courseSection(detail.courses)
+                    dormSection(detail.dorm)
+                }
             }
-
-            if let detail {
-                courseSection(detail.courses)
-                dormSection(detail.dorm)
-            }
+            .padding(12)
         }
-        .listStyle(.insetGrouped)
+        .background(LiquidGlassBackground())
         .navigationTitle(row.studentName.isEmpty ? "学生详情" : row.studentName)
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -79,16 +45,6 @@ struct StudentDetailView: View {
         .refreshable {
             await load(force: true)
         }
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    settings.showFullPII.toggle()
-                } label: {
-                    Image(systemName: settings.showFullPII ? "eye" : "eye.slash")
-                }
-                .accessibilityLabel(settings.showFullPII ? "当前显示完整身份证" : "当前脱敏显示身份证")
-            }
-        }
         .fullScreenCover(item: $previewItem) { item in
             FullscreenImageView(urlString: item.url) {
                 previewItem = nil
@@ -96,147 +52,78 @@ struct StudentDetailView: View {
         }
     }
 
-    private func statRow(_ title: String, _ value: Int, _ icon: String, _ color: Color) -> some View {
-        LabeledContent {
-            Text("\(value)").monospacedDigit()
-        } label: {
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: icon).foregroundStyle(color)
+    private var profileCard: some View {
+        CardView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(row.studentName.isEmpty ? "未知姓名" : row.studentName)
+                        .font(.title3.weight(.bold))
+                    StatusBadge(
+                        text: StatusLabels.dayStatusLabel(row.dayStatus, fallback: row.dayStatusDesc),
+                        color: DayStatusColor.color(for: row.dayStatus)
+                    )
+                    Spacer()
+                }
+                InfoRow(label: "身份证", value: settings.showFullPII ? row.idCard : PII.idCard(row.idCard), monospaced: true)
+                InfoRow(label: "studentId", value: row.studentId, monospaced: true)
+                InfoRow(label: "行政班", value: row.administrativeClassName)
+                InfoRow(label: "教学班", value: row.teachingClassName)
+                InfoRow(label: "考勤日期", value: row.attendanceDate.isEmpty ? dateString : row.attendanceDate)
+                InfoRow(label: "节次编号", value: row.periodNumber)
+                InfoRow(label: "总学时", value: "\(row.totalHours)")
             }
+        }
+    }
+
+    private var summaryGrid: some View {
+        LazyVGrid(
+            columns: [
+                GridItem(.flexible(), spacing: 8),
+                GridItem(.flexible(), spacing: 8),
+                GridItem(.flexible(), spacing: 8)
+            ],
+            spacing: 8
+        ) {
+            StatCard(title: "应到节次", value: "\(row.totalCount)", icon: "list.number", color: .mayPrimary)
+            StatCard(title: "停课节次", value: "\(row.suspendedCount)", icon: "pause.circle.fill", color: .gray)
+            StatCard(title: "正常节次", value: "\(row.normalCount)", icon: "checkmark.circle.fill", color: .green)
+            StatCard(title: "迟到节次", value: "\(row.lateCount)", icon: "clock.fill", color: .orange)
+            StatCard(title: "请假节次", value: "\(row.leaveCount)", icon: "doc.text.fill", color: .blue)
+            StatCard(title: "缺卡节次", value: "\(row.missCount)", icon: "xmark.octagon.fill", color: .purple)
+            StatCard(title: "迟到分钟", value: "\(row.totalMinutesLate)", icon: "timer", color: .red)
+            StatCard(title: "总学时", value: "\(row.totalHours)", icon: "hourglass", color: .teal)
+            StatCard(title: "今日归寝", value: detail.map { "\($0.dorm.count) 条" } ?? "—", icon: "door.left.hand.open", color: .indigo)
         }
     }
 
     private func courseSection(_ courses: [CourseAttendance]) -> some View {
-        Section {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(title: "今日课程考勤", subtitle: "\(courses.count) 条", icon: "book.closed.fill")
             if courses.isEmpty {
-                PlaceholderRow(
-                    title: "当日无课程考勤记录",
-                    message: "接口 student/list 返回空数组。",
-                    icon: "book"
-                )
+                EmptyStateView(title: "当日无课程考勤记录", subtitle: "接口 student/list 返回空数组", icon: "book")
             } else {
                 ForEach(courses) { course in
-                    courseRow(course)
-                }
-            }
-        } header: {
-            Text("今日课程考勤 · \(courses.count) 条")
-        }
-    }
-
-    private func courseRow(_ course: CourseAttendance) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(course.courseName.isEmpty ? "未知课程" : course.courseName)
-                    .font(.body.weight(.medium))
-                Spacer(minLength: 4)
-                StatusText(
-                    title: course.statusDesc.isEmpty ? course.status : course.statusDesc,
-                    icon: DayStatusColor.courseIcon(for: course.status, desc: course.statusDesc),
-                    color: DayStatusColor.courseColor(for: course.status, desc: course.statusDesc)
-                )
-            }
-
-            HStack(spacing: 12) {
-                Label("第 \(course.periodNumber) 节", systemImage: "number")
-                if course.classHours > 0 {
-                    Label("\(course.classHours) 学时", systemImage: "clock")
-                }
-                if course.minutesLate > 0 {
-                    Label("迟到 \(course.minutesLate) 分", systemImage: "timer")
-                        .foregroundStyle(.orange)
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            HStack(spacing: 12) {
-                if !course.teacherName.isEmpty {
-                    Label(course.teacherName, systemImage: "person")
-                }
-                if !course.classroomName.isEmpty {
-                    Label(course.classroomName, systemImage: "mappin.and.ellipse")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            if !course.checkInTime.isEmpty {
-                Label("打卡时间 \(course.checkInTime)", systemImage: "clock")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if !course.attendancePicUrl.isEmpty {
-                Button {
-                    previewItem = ImagePreviewItem(url: course.attendancePicUrl)
-                } label: {
-                    HStack(spacing: 8) {
-                        SecureImageView(urlString: course.attendancePicUrl)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("打卡照片").font(.footnote.weight(.medium))
-                            Text("点击全屏查看").font(.caption2).foregroundStyle(.secondary)
-                        }
-                        Spacer()
+                    CourseAttendanceCard(course: course) {
+                        previewItem = ImagePreviewItem(url: course.attendancePicUrl)
                     }
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 4)
     }
 
     private func dormSection(_ dorm: [DormEvent]) -> some View {
-        Section {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(title: "今日归寝 / 闸机记录", subtitle: "\(dorm.count) 条", icon: "door.left.hand.open")
             if dorm.isEmpty {
-                PlaceholderRow(
-                    title: "当日无归寝记录",
-                    message: "接口 dormitory/studentDetail 返回空数组。",
-                    icon: "moon.zzz"
-                )
+                EmptyStateView(title: "当日无归寝记录", subtitle: "接口 dormitory/studentDetail 返回空数组", icon: "moon.zzz")
             } else {
                 ForEach(dorm) { event in
-                    dormRow(event)
-                }
-            }
-        } header: {
-            Text("今日归寝 / 闸机记录 · \(dorm.count) 条")
-        }
-    }
-
-    private func dormRow(_ event: DormEvent) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            PreviewRow(
-                title: event.eventTimeStr.isEmpty ? "时间未知" : event.eventTimeStr,
-                subtitle: dormSubtitle(event),
-                icon: "door.left.hand.open"
-            ) {
-                EmptyView()
-            }
-            if !event.url.isEmpty {
-                Button {
-                    previewItem = ImagePreviewItem(url: event.url)
-                } label: {
-                    HStack(spacing: 8) {
-                        SecureImageView(urlString: event.url)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("现场抓拍").font(.footnote.weight(.medium))
-                            Text("点击全屏查看").font(.caption2).foregroundStyle(.secondary)
-                        }
-                        Spacer()
+                    DormEventCard(event: event) {
+                        previewItem = ImagePreviewItem(url: event.url)
                     }
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 2)
-    }
-
-    private func dormSubtitle(_ event: DormEvent) -> String {
-        let parts = [event.channelName, event.deviceName].filter { !$0.isEmpty }
-        return parts.isEmpty ? "归寝 / 闸机记录" : parts.joined(separator: " · ")
     }
 
     private func load(force: Bool) async {
@@ -252,6 +139,133 @@ struct StudentDetailView: View {
             detail = result
         } else {
             errorMessage = vm.errorMessage ?? "加载详情失败"
+        }
+    }
+}
+
+struct InfoRow: View {
+    let label: String
+    let value: String
+    var monospaced = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 68, alignment: .leading)
+            Text(value.isEmpty ? "—" : value)
+                .font(monospaced ? .system(.footnote, design: .monospaced) : .footnote)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct CourseAttendanceCard: View {
+    let course: CourseAttendance
+    let onPreview: () -> Void
+
+    var body: some View {
+        CardView {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(course.courseName.isEmpty ? "未知课程" : course.courseName)
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 4)
+                    StatusBadge(
+                        text: course.statusDesc.isEmpty ? course.status : course.statusDesc,
+                        color: DayStatusColor.courseColor(for: course.status, desc: course.statusDesc)
+                    )
+                }
+
+                HStack(spacing: 10) {
+                    Label("第 \(course.periodNumber) 节", systemImage: "number")
+                    if course.classHours > 0 {
+                        Label("\(course.classHours) 学时", systemImage: "clock")
+                    }
+                    if course.minutesLate > 0 {
+                        Label("迟到 \(course.minutesLate) 分", systemImage: "timer")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                HStack(spacing: 10) {
+                    if !course.teacherName.isEmpty {
+                        Label(course.teacherName, systemImage: "person")
+                    }
+                    if !course.classroomName.isEmpty {
+                        Label(course.classroomName, systemImage: "mappin.and.ellipse")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                if !course.checkInTime.isEmpty {
+                    Label("打卡时间 \(course.checkInTime)", systemImage: "clock")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if !course.attendancePicUrl.isEmpty {
+                    Button(action: onPreview) {
+                        HStack(spacing: 8) {
+                            SecureImageView(urlString: course.attendancePicUrl)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("打卡照片").font(.footnote.weight(.medium))
+                                Text("点击全屏查看").font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+struct DormEventCard: View {
+    let event: DormEvent
+    let onPreview: () -> Void
+
+    var body: some View {
+        CardView {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock")
+                        .font(.caption)
+                        .foregroundStyle(Color.mayPrimary)
+                    Text(event.eventTimeStr.isEmpty ? "时间未知" : event.eventTimeStr)
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                }
+                if !event.channelName.isEmpty {
+                    Label(event.channelName, systemImage: "arrow.left.arrow.right")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if !event.deviceName.isEmpty {
+                    Label(event.deviceName, systemImage: "sensor.tag.radiowaves.forward")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if !event.url.isEmpty {
+                    Button(action: onPreview) {
+                        HStack(spacing: 8) {
+                            SecureImageView(urlString: event.url)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("现场抓拍").font(.footnote.weight(.medium))
+                                Text("点击全屏查看").font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 }

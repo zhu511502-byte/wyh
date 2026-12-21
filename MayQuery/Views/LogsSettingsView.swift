@@ -76,18 +76,19 @@ struct LogsSettingsView: View {
 
                 Section {
                     HStack {
-                        Text("候选窗口（毫秒）")
+                        Text("审批意见")
                         Spacer()
-                        TextField("300", value: $settings.candidateWindowMs, format: .number)
-                            .keyboardType(.numberPad)
+                        TextField("完成审批", text: $settings.approveDesc)
                             .multilineTextAlignment(.trailing)
-                            .frame(width: 80)
-                        Text("ms").foregroundStyle(.secondary)
+                            .submitLabel(.done)
                     }
+                    LabeledContent("A 层", value: "dm 10–200 · N=46 · 191 个")
+                    LabeledContent("B 层", value: "dm 10–200 · N 20–90 · 13,370 个")
+                    LabeledContent("C 层", value: "dm 10–250 · subtick 0–255 · 61,696 个")
                 } header: {
                     Text("请假审批验证")
                 } footer: {
-                    Text("默认 300ms（约 7.7 万候选，规格实测命中在 80.005ms）。允许范围 10–3000ms，窗口越大耗时与请求数越多。")
+                    Text("B 方案：由 processInstanceId（UUIDv1）预测 taskId，按 A → B → C 三层枚举，共 75,257 个候选，并发 16，命中即停。审批意见默认「完成审批」，可自定义（如「同意」）。")
                 }
 
                 Section("缓存与文件") {
@@ -137,10 +138,6 @@ struct LogsSettingsView: View {
                 }
             }
             .navigationTitle("设置")
-            .onChange(of: settings.candidateWindowMs) { newValue in
-                if newValue < 10 { settings.candidateWindowMs = 10 }
-                if newValue > 3000 { settings.candidateWindowMs = 3000 }
-            }
             .sheet(isPresented: $showAccounts) {
                 TokenSheet { }
             }

@@ -20,8 +20,22 @@ struct LeaveDetailView: View {
 
     private var token: String { tokenStore.effectiveToken }
 
+    private var generator: UUIDv1CandidateGenerator? {
+        UUIDv1CandidateGenerator(processInstanceId: instance.processInstanceId)
+    }
+
     private var candidateUpperBound: Int {
-        UUIDv1CandidateGenerator(processInstanceId: instance.processInstanceId, maxMs: settings.candidateWindowMs)?.total ?? 0
+        generator?.total ?? 0
+    }
+
+    private var approveDescText: String {
+        let trimmed = settings.approveDesc.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "完成审批" : trimmed
+    }
+
+    private var formFields: [LeaveFormField] {
+        guard let detail = vm.formDetail else { return [] }
+        return LeaveFormParser.fields(from: detail)
     }
 
     var body: some View {
@@ -51,7 +65,7 @@ struct LeaveDetailView: View {
         .alert("确认执行审批验证？", isPresented: $showConfirm) {
             Button("取消", role: .cancel) {}
             Button("确认执行", role: .destructive) {
-                vm.startProbe(token: token, maxMs: settings.candidateWindowMs)
+                vm.startProbe(token: token, approveDesc: approveDescText)
             }
         } message: {
             Text(confirmMessage)
@@ -66,8 +80,8 @@ struct LeaveDetailView: View {
         processInstanceId：\(instance.processInstanceId)
         节点：\(nodeName)
         审批人：\(approver)
-        请求：completeTask(approveResult=true, approveDesc=bypass-test, tenantId=\(MayConfig.tenantId))
-        候选窗口：\(settings.candidateWindowMs) ms（约 \(candidateUpperBound) 个候选，并发 20，命中即停）
+        请求：completeTask(approveResult=true, approveDesc=\(approveDescText), tenantId=\(MayConfig.tenantId))
+        候选：三层共 \(candidateUpperBound) 个（A 层 191 · B 层 13,370 · C 层 61,696），并发 \(UUIDv1CandidateGenerator.concurrency)，命中即停
         """
     }
 
@@ -159,24 +173,39 @@ struct LeaveDetailView: View {
             }
 
             if let formDetail = vm.formDetail {
-                let rows = formDetail.flattened()
-                if rows.isEmpty {
-                    Text(formDetail.prettyPrinted.isEmpty ? "（空）" : formDetail.prettyPrinted)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                } else {
-                    ForEach(rows.indices, id: \.self) { index in
-                        let row = rows[index]
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.0)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text(row.1.isEmpty ? "—" : row.1)
-                                .font(.system(.caption, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                if formDetail["formList"]?.arrayValue != nil {
+                    let fields = formFields
+                    if fields.isEmpty {
+                        PlaceholderRow(
+                            title: "表单暂无可展示字段",
+                            message: "formList 为空，或字段均为隐藏 / 只读空值。",
+                            icon: "doc.text"
+                        )
+                    } else {
+                        ForEach(fields) { field in
+                            LeaveFormFieldRow(field: field)
                         }
-                        .padding(.vertical, 2)
+                    }
+                } else {
+                    let rows = fallbackRows(formDetail)
+                    if rows.isEmpty {
+                        Text(formDetail.prettyPrinted.isEmpty ? "（空）" : formDetail.prettyPrinted)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                    } else {
+                        ForEach(rows.indices, id: \.self) { index in
+                            let row = rows[index]
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.0)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text(row.1.isEmpty ? "—" : row.1)
+                                    .font(.system(.caption, design: .monospaced))
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.vertical, 2)
+                        }
                     }
                 }
             } else if !vm.loadingForm && vm.formError == nil {
@@ -187,8 +216,20 @@ struct LeaveDetailView: View {
                 }
             }
         } header: {
-            Text("请假表单")
+            HStack {
+                Text("请假表单")
+                Spacer()
+                if vm.formDetail != nil && !formFields.isEmpty {
+                    Text("共 \(formFields.count) 项")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
+    }
+
+    private func fallbackRows(_ detail: JSONValue) -> [(String, String)] {
+        detail.flattened().filter { !$0.0.isEmpty && !$0.1.isEmpty }
     }
 
     // MARK: - 审批验证
@@ -200,13 +241,24 @@ struct LeaveDetailView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.orange)
 
-            Text("由 processInstanceId 解析 UUIDv1（时间戳 / node / clockSeq），生成候选 taskId 并并发 20 探测 completeTask(approveResult=true)。仅对「审批中」流程可用，执行前需二次确认。")
+            Text("B 方案：由 processInstanceId 解析 UUIDv1（node / clockSeq / 时间戳 / subtick），按 A → B → C 三层枚举候选 taskId，并发 \(UUIDv1CandidateGenerator.concurrency) 探测 completeTask(approveResult=true, approveDesc=\(approveDescText))。仅对「审批中」流程可用，执行前需二次确认。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             LabeledContent("当前节点", value: vm.activeNode?.name ?? "—")
             LabeledContent("审批人", value: vm.approverSummary)
-            LabeledContent("候选窗口", value: "\(settings.candidateWindowMs) ms（约 \(candidateUpperBound) 个候选）")
+            LabeledContent("审批意见", value: approveDescText)
+
+            if let generator {
+                ForEach(generator.tiers) { tier in
+                    LabeledContent(tier.title, value: "\(tier.detail) · \(tier.count) 个")
+                }
+                LabeledContent("候选总数", value: "\(candidateUpperBound) 个 · 命中即停")
+            } else {
+                Text("processInstanceId 不是合法的 UUIDv1，无法按 B 方案枚举候选。")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
 
             if instance.status != 1 {
                 Text("当前状态为「\(instance.statusText)」，该流程无需审批验证。")
@@ -225,7 +277,7 @@ struct LeaveDetailView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.orange)
-                .disabled(instance.status != 1 || !tokenStore.hasToken)
+                .disabled(instance.status != 1 || !tokenStore.hasToken || generator == nil)
             }
 
             if let result = vm.probeResult {
@@ -246,15 +298,24 @@ struct LeaveDetailView: View {
 
     private var probingView: some View {
         VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(vm.probeTier.isEmpty ? "探测中" : vm.probeTier)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.orange.opacity(0.16)))
+                    .foregroundStyle(.orange)
+                Spacer()
+                Text("已用 \(String(format: "%.1f", vm.probeElapsed))s")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             ProgressView(value: Double(vm.tried), total: Double(max(vm.totalCandidates, 1)))
                 .tint(.orange)
             Text(vm.probeNote)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack {
-                Text("已用 \(String(format: "%.1f", vm.probeElapsed))s")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
                 Spacer()
                 Button(role: .destructive) {
                     vm.cancelProbe()
@@ -281,6 +342,12 @@ struct LeaveDetailView: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
+            if result.tier != nil {
+                Text(probeMeta(result))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
             if let index = result.candidateIndex {
                 Text("候选序号：\(index) · 用时 \(String(format: "%.2f", result.elapsed))s")
                     .font(.caption2)
@@ -290,6 +357,15 @@ struct LeaveDetailView: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10).fill((result.ok ? Color.green : Color.orange).opacity(0.10)))
+    }
+
+    private func probeMeta(_ result: ProbeResult) -> String {
+        var parts: [String] = []
+        if let tier = result.tier { parts.append("命中层级：\(tier) 层") }
+        if let dm = result.dm { parts.append("dm=\(dm)") }
+        if let n = result.n { parts.append("N=\(n)") }
+        if let requests = result.requests { parts.append("请求 \(requests) 次") }
+        return parts.joined(separator: " · ")
     }
 
     private func verifiedView(_ verified: LeaveInstance) -> some View {
