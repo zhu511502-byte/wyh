@@ -1,1 +1,283 @@
-# wyh
+# 五月花查询台 · iOS 版（可生成 IPA）
+
+依据 `../智慧五月花-漏洞详细报告与软件化开发规格.md`（v1.0）实现的 iOS 原生应用（SwiftUI），提供 **Xcode 工程 + 一键生成 IPA 脚本 + GitHub Actions 云构建**。
+
+| 项 | 值 |
+|---|---|
+| 应用名 | 五月花查询 |
+| Bundle ID | `com.may.studentquery` |
+| Scheme / Target | `MayQuery` |
+| 最低系统 | iOS 16.0 |
+| 开发语言 | Swift 5（SwiftUI，无第三方依赖） |
+| 后端 API | `https://baian-api.910ge.com` |
+| 认证头 | `token-MAY_ATTENDANCE` |
+| 租户 | `wyh_jsxy` |
+| 版本 | 1.0.0 (1) |
+
+---
+
+## 1. 快速生成 IPA
+
+### 1.1 在有 Mac + Xcode 的环境（已签名 IPA）
+
+```bash
+cd 五月花查询-iOS
+
+# 查看 Team ID：Xcode → Settings → Accounts → 选中 Apple ID，右侧 Team 列表
+TEAM_ID=XXXXXXXXXX sh scripts/build_ipa.sh
+
+# 常用参数
+TEAM_ID=XXXXXXXXXX METHOD=ad-hoc      sh scripts/build_ipa.sh   # 默认，UDID 在描述文件内的设备可装
+TEAM_ID=XXXXXXXXXX METHOD=development sh scripts/build_ipa.sh   # 开发设备
+TEAM_ID=XXXXXXXXXX METHOD=app-store   sh scripts/build_ipa.sh   # 上传 App Store Connect / TestFlight
+TEAM_ID=XXXXXXXXXX METHOD=enterprise  sh scripts/build_ipa.sh   # 企业分发
+
+# 构建期内置 token（写入 Info.plist 的 MAYDefaultToken）
+TEAM_ID=XXXXXXXXXX DEFAULT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx sh scripts/build_ipa.sh
+```
+
+产物：`dist/五月花查询-1.0.0(1)-ad-hoc.ipa`（同时打印 SHA-256）。
+
+脚本流程：
+1. `xcodebuild archive`（Release，`generic/platform=iOS`，自动签名，`-allowProvisioningUpdates`）
+2. 生成 `ExportOptions.plist` 并 `xcodebuild -exportArchive`
+3. 复制 `.ipa` 到 `dist/`，输出版本号与 SHA-256
+
+> Xcode 16+ 会自动把导出方式映射为新名称（`ad-hoc → release-testing`、`development → debugging`、`app-store → app-store-connect`），Xcode 15 及以下沿用旧名称。
+
+### 1.2 没有 Mac：GitHub Actions 云构建未签名 IPA
+
+仓库已带 `.github/workflows/unsigned-ipa.yml`：
+
+1. 把 `五月花查询-iOS/` 推送到 GitHub 仓库（main/master 分支，或手动触发 Actions）。
+2. Actions 在 `macos-15` 运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。
+3. 在 Windows / macOS / Linux 上用 **Sideloadly**、**AltStore**、**爱思助手** 等工具打开该 IPA，登录自己的 Apple ID 完成签名安装。
+   - 免费 Apple ID：7 天有效期，最多 3 个 App，需在设备上信任开发者证书（设置 → 通用 → VPN 与设备管理）。
+   - 付费开发者账号：1 年有效期；若设备 UDID 未加入描述文件，仍可用 Sideloadly 的“签名 + 安装”流程。
+4. 可选：在仓库 Secrets 配置 `MAY_DEFAULT_TOKEN`，构建时自动注入内置 token。
+
+### 1.3 本地生成未签名 IPA
+
+```bash
+sh scripts/make_unsigned_ipa.sh
+# 产物：dist/五月花查询-1.0.0(1)-unsigned.ipa
+```
+
+`Payload/MayQuery.app` 结构标准，任何重签名工具均可识别。
+
+---
+
+## 2. 目录结构
+
+```text
+五月花查询-iOS/
+├─ MayQuery.xcodeproj/
+│  ├─ project.pbxproj                     # 生成好的 Xcode 工程（objectVersion 56）
+│  └─ xcshareddata/xcschemes/MayQuery.xcscheme
+├─ Config/
+│  └─ Info.plist                          # 显示名、版本、MAYDefaultToken、文件共享
+├─ MayQuery/
+│  ├─ MayQueryApp.swift                   # @main 入口，注入 AppSettings / TokenStore
+│  ├─ Models/
+│  │  ├─ JSONValue.swift                  # 通用 JSON 值、扁平化、类型兼容
+│  │  └─ Models.swift                     # 学生/课程/归寝/教职工/请假模型
+│  ├─ Services/
+│  │  ├─ MayConfig.swift                  # 基础地址、白名单、PII 脱敏、日期格式
+│  │  ├─ MayAPI.swift                     # URLSession actor：分页并发、缓存、重试、图片、探测
+│  │  ├─ TokenStore.swift                 # token 读写（UserDefaults，SHA-256 缓存标签）
+│  │  ├─ AppSettings.swift                # 显示完整 PII、候选窗口毫秒
+│  │  ├─ MemoryCache.swift                # 进程内 TTL 缓存（按 token 哈希隔离）
+│  │  ├─ AuditLog.swift                   # 脱敏操作日志（Documents/audit_log.json）
+│  │  ├─ ExportService.swift              # 29 列学生 TSV、7 列教职工 TSV（UTF-8 BOM）
+│  │  ├─ SecureImageLoader.swift          # 图片白名单下载 + 缩略图/全屏查看
+│  │  └─ UUIDv1Candidates.swift           # UUIDv1 解析与候选 taskId 生成
+│  ├─ ViewModels/
+│  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出
+│  │  ├─ EmployeeViewModel.swift          # 教职工查询、搜索、分页、导出
+│  │  └─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 20 候选探测
+│  ├─ Views/
+│  │  ├─ RootView.swift                   # 四个 Tab：学生 / 教职工 / 请假 / 日志与设置
+│  │  ├─ StudentQueryView.swift           # 日期、班级、状态、搜索、统计卡、分页
+│  │  ├─ StudentDetailView.swift          # 基础信息、课程考勤、归寝、照片预览
+│  │  ├─ EmployeeView.swift               # 教职工列表、详情、复制、导出
+│  │  ├─ LeaveConsoleView.swift           # 我发起的流程列表
+│  │  ├─ LeaveDetailView.swift            # 节点时间线、表单、审批验证与进度
+│  │  ├─ LogsSettingsView.swift           # 健康检查、脱敏开关、候选窗口、日志
+│  │  ├─ TokenSheet.swift                 # Token 设置弹窗
+│  │  └─ Components.swift                 # 通用卡片/Badge/分页/分享面板等
+│  └─ Assets.xcassets/                    # AppIcon（18 个尺寸）与 AccentColor
+├─ scripts/
+│  ├─ build_ipa.sh                        # 已签名 IPA 一键构建
+│  ├─ make_unsigned_ipa.sh                # 未签名 IPA 构建
+│  ├─ gen_xcodeproj.js                    # 重新生成 pbxproj + shared scheme
+│  └─ make_icon.js                        # 重新生成 AppIcon PNG（纯 Node）
+├─ .github/workflows/unsigned-ipa.yml     # 云构建未签名 IPA
+├─ project.yml                            # XcodeGen 可选配置
+└─ README.md
+```
+
+新增 Swift 文件后重新生成工程：
+
+```bash
+node scripts/gen_xcodeproj.js
+# 或者安装 XcodeGen 后：xcodegen generate
+```
+
+---
+
+## 3. 功能与规格对照
+
+| 规格 | 实现 |
+|---|---|
+| FR-01 Token 设置与校验 | 右上角钥匙按钮打开 `TokenSheet`；密码型输入框、保存到 `UserDefaults("mayToken")`、清除、来源显示；`Settings` 页健康检查用 `student/page size=1` 校验 token |
+| FR-02 按日期拉取全校考勤 | `MayAPI.fetchStudents`：`student/page`，`size=200`，并发 6，按 `studentId` 去重，缓存 180s，键含 token 哈希与前缀日期 |
+| FR-03 筛选与统计 | 关键词（姓名/身份证/studentId/班级）、班级下拉（`classPageSelector` 缓存 600s）、状态下拉（`dayStatus` facets）；统计卡：筛选人数、正常/迟到/请假/缺卡节次、迟到分钟；本地分页 50 条/页 |
+| FR-04 学生详情汇总 | 点击学生行进入 `StudentDetailView`：姓名、脱敏身份证（可切换完整）、行政班/教学班、节次、总学时、统计卡 |
+| FR-05 课程考勤明细 | `student/list`（`localDate` + `studentId`）展示课程、节次、状态、迟到分钟、教师、教室、打卡时间、打卡照片缩略图 |
+| FR-06 归寝记录 | `dormitory/studentDetail` 展示时间、通道、设备、现场抓拍缩略图 |
+| FR-07 图片缩略图/全屏 | 58×58 缩略图；点击打开全屏层，点背景/图片/关闭按钮退出；仅允许 `https://jxfwlvroad1.oss-cn-chengdu.aliyuncs.com`、校验 `Content-Type: image/*`、≤12MB、20s 超时 |
+| FR-08 教职工列表与搜索 | `employees/getEmployeesPage` 全量分页（并发 4，去重键 `iid || uid || idCard`，缓存 300s）；7 个字段（序号/姓名/身份证号/手机号/uid/iid/parentId）；本地搜索；每页 50 行；显示总数/筛选后人数/数据时间 |
+| FR-08a 教职工详情/复制 | 点击行打开详情 Sheet；默认脱敏身份证/手机号，可切换完整；每个字段右侧按钮复制完整值 |
+| FR-08b 教职工导出 | 二次确认后导出 `教职工信息.txt`：UTF-8 BOM、7 列 TSV、按当前筛选结果；通过系统分享面板保存/发送 |
+| FR-09 导出 | 学生导出 `学生考勤归寝-YYYY-MM-DD.txt`：29 列 TSV、UTF-8 BOM、带二次确认；第 21–28 列来自已打开过的学生详情缓存（未打开留空） |
+| FR-10 流程列表 | `queryInitiatedTaskList`（`current/size=100/descs=startTime/tenantId=wyh_jsxy`），显示流程名、状态、`processInstanceId`、提交时间、`reportStatus`、`result` |
+| FR-11 节点与表单 | `formatStartNodeShow` 展示节点名称、状态、说明、审批人姓名/状态/时间/operType、审批意见；`getFormDetail` 将返回 JSON 扁平化为键值列表展示 |
+| FR-12 审批验证 | 仅 `status=1` 且二次确认后可执行；UUIDv1 解析 + 候选生成 + 并发 20 探测 `completeTask`，命中即停；进度、已用时间、速率、网络错误数；401 立即停止；连续网络错误 ≥10 暂停 5s；成功/失败后写日志；成功后刷新列表、节点并校验 `status=2 && result=1` |
+| FR-13 审计日志 | 每次接口请求记录方法、路径、耗时、业务码/HTTP 状态、脱敏消息；审批验证记录命中/未命中/取消；日志页展示并可清空；不记录 token/PII |
+| FR-14 缓存与刷新 | TTL：学生 180s、课程/归寝 60s、班级 600s、教职工 300s、流程 30s；下拉刷新与刷新按钮强制更新；设置页清空内存缓存 |
+| FR-15 设置 | 版本、Bundle ID、服务地址、Token 来源、接口检查、清缓存、清日志、导出目录说明 |
+
+视觉：主色 `#1D4ED8`，卡片式响应式布局，适配 iPhone / iPad 竖横屏。
+
+---
+
+## 4. 关键实现说明
+
+### 4.1 网络与分页
+
+- 所有请求走 `MayAPI`（Swift `actor`），`URLSessionConfiguration.ephemeral`，连接/请求超时 20s，`Accept: application/json`，`Content-Type: application/json`，认证头 `token-MAY-ATTENDANCE`。
+- 分页接口先查第 1 页拿到 `pages`，再按批次并发拉取其余页（学生 6、班级/教职工/流程 4），批次内排序后合并；统一解析 `data.page` / `data.records` / `data.list` / 直接数组等变体。
+- 网络错误自动重试 2 次（300ms / 900ms 退避）；业务码 `401` 映射为 `APIError.unauthorized`，页面清空并提示重新设置 token；`404/405/415/500` 透传 `msg`。
+- 所有请求日志写入 `AuditLog`（脱敏）。
+
+### 4.2 数据脱敏与保护
+
+- 默认脱敏：身份证保留前 4 后 4，手机号前 3 后 4；`显示完整身份证 / 手机号` 开关同时作用于学生列表、学生详情、教职工列表与详情。
+- 导出文件按规格输出完整值（导出前有二次确认提示）。
+- 缓存键包含 `SHA-256(token)` 前 8 位十六进制，切换 token 后互不命中。
+- 操作日志对 18 位身份证、11 位手机号、`token=...` 形式做正则脱敏。
+- 图片加载仅允许 HTTPS + `jxfwlvroad1.oss-cn-chengdu.aliyuncs.com` 白名单，校验 `image/*` 与 12MB 上限，不经过第三方代理，避免 SSRF。
+
+### 4.3 审批候选 taskId 推算
+
+`UUIDv1Candidates.swift` 与规格书 5.7 完全一致：
+
+- 解析 `processInstanceId` 的 60 位时间戳（100ns tick）、12 位 node、4 位 clockSeq，校验版本位为 1；
+- 同毫秒候选：`ts + j`，`j = 0...(9999 - sub)`；
+- 后续毫秒：`dm = 1...maxMs`，每秒/毫秒窗口 `k = 0..<256`，`base = (ms0 + dm) * 10000 + EPOCH`；
+- 默认窗口 300ms，共约 8.6 万个候选；并发 20，命中（业务码 200）即停。
+
+**算法验证**（用规格书附录 B 的实测样例在 Node 中复算）：
+
+```text
+processInstanceId: ab3c020b-fd55-11f1-985f-0242e8360eea
+文档命中 taskId:   ab483739-fd55-11f1-985f-0242e8360eea
+时间戳差:          800,046 ticks = 80.0046 ms
+300ms 窗口候选数:  86,661
+命中位置:          第 30,271 个候选（文档记录约第 30,331 次，同量级）
+```
+
+### 4.4 导出格式
+
+学生导出（29 列，制表符分隔，UTF-8 带 BOM）：
+
+```text
+序号 姓名 身份证号 studentId 行政班ID 行政班 教学班ID 教学班 考勤日期
+应到节次 停课节次 正常节次 迟到节次 迟到总分钟 请假节次 缺勤节次 总学时
+日状态码 日状态 节次编号 课程记录数 课程明细 归寝记录数 归寝时间 归寝通道
+归寝设备 归寝照片 考勤照片 导出时间
+```
+
+教职工导出（7 列，`教职工信息.txt`）：
+
+```text
+序号 姓名 身份证号 手机号 uid iid parentId
+```
+
+iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙盒 `Documents/导出文件/`（可通过“文件”App → 我的 iPhone → 五月花查询 查看），并在导出后自动弹出系统分享面板（存储到文件、AirDrop、微信等）。
+
+### 4.5 内置 Token
+
+- 页面 Token 设置优先级高于内置 Token；
+- 构建时注入：`DEFAULT_TOKEN=xxxx sh scripts/build_ipa.sh` 或 GitHub Actions Secret `MAY_DEFAULT_TOKEN`；
+- 写入 `Info.plist` 的 `MAYDefaultToken` 键，源码中通过 `Bundle.main.object(forInfoDictionaryKey:)` 读取；
+- 未注入时为空字符串，需在页面首次设置。
+
+---
+
+## 5. 测试清单（对应规格 6.1）
+
+| 用例 | 在 iOS 上如何验证 | 预期 |
+|---|---|---|
+| TC-01 健康检查 | 日志与设置 → 接口连通性检查 | 显示“接口连通，token 有效” |
+| TC-02 学生列表 | 学生页选 2026-12-21，刷新 | 共 3,572 条，18 页并发拉取；统计卡：正常/迟到/请假/缺卡节次合计与迟到分钟正确 |
+| TC-03 筛选 | 搜索“张”、班级“预科2班”、状态“缺卡” | 列表、人数、统计卡同步变化；翻页重置到第 1 页 |
+| TC-04 学生详情 | 点击任一学生 | 名片区、汇总卡、课程考勤、归寝记录加载完成 |
+| TC-05 照片查看 | 点击课程/归寝缩略图 | 全屏显示；关闭按钮/点背景关闭；返回后列表位置保持 |
+| TC-06 教职工列表 | 切到教职工 Tab | 显示“共 425 名教职工”；本地搜索姓名/身份证/手机号/uid/iid 可命中；每页 50 行 |
+| TC-06a 教职工导出 | 导出 → 确认 | 生成 `教职工信息.txt`：UTF-8 BOM、7 列、425 行（导出当前筛选结果），分享面板弹出 |
+| TC-06b 刷新与缓存 | 刷新后 5 分钟内重进 | `fetchedAt` 更新；5 分钟内复用缓存，不再发 3 页请求 |
+| TC-06c 数据完整性 | 核对列表数量 | 425 行；去重后仍 425；uid 为 19 位数字 |
+| TC-07 导出学生 | 筛选后导出并确认 | 29 列 TSV、UTF-8 BOM、行数=筛选人数；已打开详情的行第 21–28 列有值 |
+| TC-08 Token 失效 | 填入无效 token | 提示“Token 失效”，列表清空，可重新设置 |
+| TC-09 图片白名单 | 修改/构造非白名单图片 URL（可在调试时构造） | 返回“图片地址不在允许的主机列表”，显示加载失败占位 |
+| TC-10 请假列表 | 请假 Tab | 显示流程名、状态、时间、processInstanceId |
+| TC-11 节点展示 | 选中审批中流程 | 时间线显示节点、审批人姓名/状态、审批意见；表单键值展示完整 |
+| TC-12 审批验证 | 点击“尝试审批验证”→ 二次确认 | 进度推进，命中 taskId 即停；校验 status=2/result=1；日志新增命中记录 |
+| TC-13 审批验证失败态 | 对已结束/已撤回流程 | Button 禁用；代码层同样拦截并提示“不需要/不能审批验证” |
+| TC-14 二次确认取消 | 弹窗点取消 | 不发送任何 completeTask 请求 |
+| TC-15 缓存刷新 | 刷新按钮 / 下拉刷新 | 重新请求上游，`fetchedAt` 更新 |
+
+非功能：首屏 3,572 条 18 页并发 6（约 10s 内，4G）；缓存命中即时；审批探测 300ms 窗口 8.6 万候选并发 20（实测约 2 分钟，命中即停）。
+
+---
+
+## 6. 常见问题
+
+**Q1：`xcodebuild` 报签名/描述文件错误？**
+确认 `TEAM_ID` 正确且 Xcode 已登录 Apple ID；Bundle ID `com.may.studentquery` 若已被他人占用，在 `project.pbxproj`/`project.yml`/`scripts/build_ipa.sh` 中改成你自己的唯一 ID（如 `com.yourname.mayquery`），或直接用未签名 IPA + Sideloadly 自签。
+
+**Q2：免费 Apple ID 能装吗？**
+能。使用 GitHub Actions / 本地生成的未签名 IPA，用 Sideloadly 登录免费 Apple ID 签名安装，有效期 7 天；设备需在“设置 → 通用 → VPN 与设备管理”信任开发者证书。
+
+**Q3：为什么导出文件没有出现在“下载”里？**
+iOS 应用沙盒不允许直接写系统公共目录。文件在“文件”App → 我的 iPhone → 五月花查询 → 导出文件，导出时会自动弹分享面板，可“存储到文件”或 AirDrop。
+
+**Q4：图片不显示？**
+仅允许 OSS 白名单 HTTPS 主机；若 OSS 返回非 `image/*` 或 >12MB 会被拒绝。确认 token 有效后重新打开详情；图片缓存可在设置页清空。
+
+**Q5：审批验证一直未命中？**
+确认流程 `status=1`；确认 `processInstanceId` 为 UUIDv1（第 13 位为 `1`）；确认命中的 taskId 在提交后 300ms 窗口内创建；可把候选窗口调到 1000ms 再试。若目标已改用随机 UUIDv4，属于规格书标注的“已修复”预期。
+
+**Q6：iOS 版本要求？**
+工程部署目标 iOS 16.0；使用 Xcode 15 及以上即可。若需支持 iOS 15，需把 `NavigationStack` 替换为 `NavigationView` 并调整部分 iOS 16 API。
+
+**Q7：Android 上能直接打 IPA 吗？**
+IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `MayQuery.xcodeproj` 与两套构建脚本、GitHub Actions 工作流；在 Android 上把目录推到 GitHub 触发 Actions 即可拿到未签名 IPA，再用 Sideloadly（Android 无法运行，需 Windows/macOS/Linux）或他人设备签名安装。
+
+---
+
+## 7. 与 Android 版差异
+
+| 项 | Android APK | iOS IPA |
+|---|---|---|
+| 壳 | WebView + Java JS Bridge | 原生 SwiftUI |
+| 导出位置 | `Download/`（MediaStore） | 沙盒 `Documents/导出文件/` + 系统分享面板 |
+| 图片代理 | 本地 `/api/image` 或原生 Base64 | 原生白名单下载 + `UIImage` 缓存 |
+| Token 存储 | SharedPreferences | UserDefaults |
+| 签名 | `may.keystore` | Xcode 自动签名 / Sideloadly 自签 |
+| 打包 | aapt + d8 + apksigner | `xcodebuild archive` + `-exportArchive` |
+
+---
+
+*文档依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0（2026-12-22）实现。*

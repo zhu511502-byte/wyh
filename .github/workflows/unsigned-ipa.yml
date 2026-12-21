@@ -1,0 +1,28 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned IPA
+        env:
+          DEFAULT_TOKEN: ${{ secrets.MAY_DEFAULT_TOKEN }}
+        run: bash scripts/make_unsigned_ipa.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mayquery-unsigned-ipa
+          path: dist/*.ipa
+          if-no-files-found: error

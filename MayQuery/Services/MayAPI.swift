@@ -1,0 +1,574 @@
+import Foundation
+
+enum APIError: LocalizedError, Sendable {
+    case invalidURL
+    case network(String)
+    case http(Int)
+    case unauthorized
+    case business(Int, String)
+    case decoding(String)
+    case imageRejected(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "无效的请求地址"
+        case .network(let message):
+            return "网络错误：\(message)"
+        case .http(let code):
+            return "HTTP 错误：\(code)"
+        case .unauthorized:
+            return "Token 失效，请重新设置"
+        case .business(let code, let message):
+            return "接口错误 \(code)：\(message)"
+        case .decoding(let message):
+            return "数据解析失败：\(message)"
+        case .imageRejected(let message):
+            return message
+        }
+    }
+}
+
+enum CompleteProbeOutcome: Sendable {
+    case hit
+    case business(Int, String)
+    case unauthorized
+    case network(String)
+}
+
+actor MayAPI {
+    static let shared = MayAPI()
+
+    private let baseURL: URL
+    private let session: URLSession
+    private let imageSession: URLSession
+    private let jsonDecoder = JSONDecoder()
+
+    private struct PageData {
+        let records: [JSONValue]
+        let total: Int
+        let pages: Int
+        let current: Int
+        let size: Int
+    }
+
+    private init() {
+        self.baseURL = URL(string: MayConfig.baseURLString)!
+
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = MayConfig.apiTimeout
+        config.timeoutIntervalForResource = 60
+        config.httpAdditionalHeaders = ["Accept": "application/json"]
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        self.session = URLSession(configuration: config)
+
+        let imageConfig = URLSessionConfiguration.ephemeral
+        imageConfig.timeoutIntervalForRequest = 20
+        imageConfig.timeoutIntervalForResource = 30
+        imageConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
+        self.imageSession = URLSession(configuration: imageConfig)
+    }
+
+    // MARK: - 底层请求
+
+    private func send(
+        method: String,
+        path: String,
+        query: [String: String] = [:],
+        body: [String: JSONValue]? = nil,
+        token: String,
+        log: Bool = true
+    ) async throws -> JSONValue {
+        let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        guard var components = URLComponents(url: baseURL.appendingPathComponent(cleanPath), resolvingAgainstBaseURL: false) else {
+            throw APIError.invalidURL
+        }
+        if !query.isEmpty {
+            components.queryItems = query.keys.sorted().map { URLQueryItem(name: $0, value: query[$0]) }
+        }
+        guard let url = components.url else { throw APIError.invalidURL }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = MayConfig.apiTimeout
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(token, forHTTPHeaderField: MayConfig.tokenHeader)
+        if let body {
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+
+        let startedAt = Date()
+        do {
+            let (data, response) = try await session.data(for: request)
+            let durationMs = Int(Date().timeIntervalSince(startedAt) * 1000)
+            guard let http = response as? HTTPURLResponse else {
+                if log { AuditLog.shared.record(method: method, path: path, code: nil, durationMs: durationMs, message: "无 HTTP 响应") }
+                throw APIError.network("无 HTTP 响应")
+            }
+            guard http.statusCode == 200 else {
+                if log { AuditLog.shared.record(method: method, path: path, code: http.statusCode, durationMs: durationMs, message: "HTTP \(http.statusCode)") }
+                throw APIError.http(http.statusCode)
+            }
+            let root: JSONValue
+            do {
+                root = try jsonDecoder.decode(JSONValue.self, from: data)
+            } catch {
+                if log { AuditLog.shared.record(method: method, path: path, code: nil, durationMs: durationMs, message: "响应不是合法 JSON") }
+                throw APIError.decoding("响应不是合法 JSON")
+            }
+            let code = root["code"]?.intValue
+            let message = root["msg"]?.stringValue ?? root["message"]?.stringValue ?? ""
+            if log {
+                AuditLog.shared.record(method: method, path: path, code: code, durationMs: durationMs, message: code == 200 ? "ok" : (message.isEmpty ? "请求失败" : message))
+            }
+            if code == 401 { throw APIError.unauthorized }
+            if let code, code != 200 {
+                throw APIError.business(code, message.isEmpty ? "请求失败" : message)
+            }
+            return root["data"] ?? .null
+        } catch let error as APIError {
+            throw error
+        } catch {
+            let durationMs = Int(Date().timeIntervalSince(startedAt) * 1000)
+            if log { AuditLog.shared.record(method: method, path: path, code: nil, durationMs: durationMs, message: "网络异常：\(error.localizedDescription)") }
+            throw APIError.network(error.localizedDescription)
+        }
+    }
+
+    private func request(
+        method: String,
+        path: String,
+        query: [String: String] = [:],
+        body: [String: JSONValue]? = nil,
+        token: String,
+        retries: Int = 2
+    ) async throws -> JSONValue {
+        var attempt = 0
+        while true {
+            do {
+                return try await send(method: method, path: path, query: query, body: body, token: token)
+            } catch let error as APIError {
+                if case .network = error, attempt < retries {
+                    let delayMs = attempt == 0 ? 300 : 900
+                    attempt += 1
+                    try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+                    continue
+                }
+                throw error
+            }
+        }
+    }
+
+    /// 分批并发拉取（每批不超过 concurrency 个请求）。
+    private func fetchPages(
+        from: Int,
+        to: Int,
+        concurrency: Int,
+        _ fetch: @escaping @Sendable (Int) async throws -> [JSONValue]
+    ) async throws -> [[JSONValue]] {
+        var results: [[JSONValue]] = []
+        var start = from
+        let width = max(1, concurrency)
+        while start <= to {
+            let end = min(start + width - 1, to)
+            let batch = Array(start...end)
+            let batchResults = try await withThrowingTaskGroup(of: (Int, [JSONValue]).self) { group in
+                for page in batch {
+                    group.addTask {
+                        (page, try await fetch(page))
+                    }
+                }
+                var collected: [(Int, [JSONValue])] = []
+                for try await item in group {
+                    collected.append(item)
+                }
+                return collected.sorted { $0.0 < $1.0 }.map { $0.1 }
+            }
+            results.append(contentsOf: batchResults)
+            start = end + 1
+        }
+        return results
+    }
+
+    // MARK: - 分页结构兼容
+
+    private func pageData(_ object: [String: JSONValue]) -> PageData {
+        let records = object["records"]?.arrayValue
+            ?? object["list"]?.arrayValue
+            ?? object["rows"]?.arrayValue
+            ?? object["items"]?.arrayValue
+            ?? object["content"]?.arrayValue
+            ?? []
+        let total = object["total"]?.intValue ?? records.count
+        let size = max(1, object["size"]?.intValue ?? 200)
+        let pages = object["pages"]?.intValue ?? max(1, Int(ceil(Double(total) / Double(size))))
+        let current = object["current"]?.intValue ?? 1
+        return PageData(records: records, total: total, pages: pages, current: current, size: size)
+    }
+
+    private func extractPage(_ data: JSONValue) -> PageData {
+        if let page = data["page"]?.objectValue {
+            return pageData(page)
+        }
+        if let object = data.objectValue,
+           object["records"] != nil || object["list"] != nil || object["rows"] != nil
+            || object["items"] != nil || object["content"] != nil {
+            return pageData(object)
+        }
+        if let array = data.arrayValue {
+            return PageData(records: array, total: array.count, pages: 1, current: 1, size: array.count)
+        }
+        return PageData(records: [], total: 0, pages: 1, current: 1, size: 0)
+    }
+
+    // MARK: - 学生查询
+
+    func fetchStudents(date: String, token: String, refresh: Bool = false) async throws -> StudentFetchResult {
+        let cacheKey = "students|\(TokenStore.tokenTag(token))|\(date)"
+        if !refresh,
+           let cached = await MemoryCache.shared.get(cacheKey)?.objectValue,
+           let rowsValue = cached["rows"]?.arrayValue {
+            let rows = rowsValue.compactMap { StudentDayRecord(json: $0) }
+            let timestamp = cached["fetchedAt"]?.doubleValue ?? Date().timeIntervalSince1970
+            return StudentFetchResult(rows: rows, fetchedAt: Date(timeIntervalSince1970: timestamp))
+        }
+
+        let bodyBase: [String: JSONValue] = [
+            "size": .int(200),
+            "startDate": .string(date),
+            "endDate": .string(date)
+        ]
+        var firstBody = bodyBase
+        firstBody["current"] = .int(1)
+        let firstData = try await request(method: "POST", path: "/may/attendance/app/student/page", body: firstBody, token: token)
+        let firstPage = extractPage(firstData)
+        var allRecords = firstPage.records
+
+        if firstPage.pages > 1 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: firstPage.pages, concurrency: 6) { current in
+                var body = bodyBase
+                body["current"] = .int(Int64(current))
+                let data = try await self.request(method: "POST", path: "/may/attendance/app/student/page", body: body, token: tokenValue)
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest {
+                allRecords.append(contentsOf: pageRecords)
+            }
+        }
+
+        var seen = Set<String>()
+        var unique: [JSONValue] = []
+        for record in allRecords {
+            let sid = record["studentId"]?.stringValue ?? ""
+            let idCard = record["idCard"]?.stringValue ?? ""
+            let key = sid.isEmpty ? idCard : sid
+            if key.isEmpty || seen.insert(key).inserted {
+                unique.append(record)
+            }
+        }
+
+        let fetchedAt = Date()
+        let cacheValue: JSONValue = .object([
+            "fetchedAt": .double(fetchedAt.timeIntervalSince1970),
+            "rows": .array(unique)
+        ])
+        await MemoryCache.shared.set(cacheKey, value: cacheValue, ttl: 180)
+        let rows = unique.compactMap { StudentDayRecord(json: $0) }
+        return StudentFetchResult(rows: rows, fetchedAt: fetchedAt)
+    }
+
+    func fetchClasses(token: String, refresh: Bool = false) async throws -> [ClassInfo] {
+        let cacheKey = "classes|\(TokenStore.tokenTag(token))"
+        if !refresh, let cached = await MemoryCache.shared.get(cacheKey)?.arrayValue {
+            return cached.compactMap { ClassInfo(json: $0) }
+        }
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/coursePatrol/classPageSelector",
+            query: ["current": "1", "size": "200"],
+            token: token
+        )
+        let page = extractPage(data)
+        var all = page.records.isEmpty ? (data.arrayValue ?? []) : page.records
+        if page.pages > 1 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: page.pages, concurrency: 4) { current in
+                let data = try await self.request(
+                    method: "GET",
+                    path: "/may/attendance/app/coursePatrol/classPageSelector",
+                    query: ["current": "\(current)", "size": "200"],
+                    token: tokenValue
+                )
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest {
+                all.append(contentsOf: pageRecords)
+            }
+        }
+        await MemoryCache.shared.set(cacheKey, value: .array(all), ttl: 600)
+        return all.compactMap { ClassInfo(json: $0) }
+    }
+
+    func fetchStudentDetail(date: String, studentId: String, token: String, refresh: Bool = false) async throws -> StudentDetailResult {
+        let tag = TokenStore.tokenTag(token)
+        let coursesKey = "courses|\(tag)|\(date)|\(studentId)"
+        let dormKey = "dorm|\(tag)|\(date)|\(studentId)"
+
+        async let coursesTask = fetchCourses(date: date, studentId: studentId, token: token, cacheKey: coursesKey, refresh: refresh)
+        async let dormTask = fetchDorm(date: date, studentId: studentId, token: token, cacheKey: dormKey, refresh: refresh)
+        let (courses, dorm) = try await (coursesTask, dormTask)
+        return StudentDetailResult(courses: courses, dorm: dorm)
+    }
+
+    private func fetchCourses(date: String, studentId: String, token: String, cacheKey: String, refresh: Bool) async throws -> [CourseAttendance] {
+        if !refresh, let cached = await MemoryCache.shared.get(cacheKey)?.arrayValue {
+            return cached.enumerated().compactMap { pair in CourseAttendance(json: pair.element, index: pair.offset) }
+        }
+        let data = try await request(
+            method: "POST",
+            path: "/may/attendance/app/student/list",
+            body: ["localDate": .string(date), "studentId": .string(studentId)],
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        await MemoryCache.shared.set(cacheKey, value: .array(array), ttl: 60)
+        return array.enumerated().compactMap { pair in CourseAttendance(json: pair.element, index: pair.offset) }
+    }
+
+    private func fetchDorm(date: String, studentId: String, token: String, cacheKey: String, refresh: Bool) async throws -> [DormEvent] {
+        if !refresh, let cached = await MemoryCache.shared.get(cacheKey)?.arrayValue {
+            return cached.enumerated().compactMap { pair in DormEvent(json: pair.element, index: pair.offset) }
+        }
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/dormitory/studentDetail",
+            query: ["userId": studentId, "attendanceDate": date],
+            token: token
+        )
+        let array = data.arrayValue
+            ?? data["events"]?.arrayValue
+            ?? data["records"]?.arrayValue
+            ?? data["list"]?.arrayValue
+            ?? []
+        await MemoryCache.shared.set(cacheKey, value: .array(array), ttl: 60)
+        return array.enumerated().compactMap { pair in DormEvent(json: pair.element, index: pair.offset) }
+    }
+
+    // MARK: - 教职工
+
+    func fetchEmployees(token: String, refresh: Bool = false) async throws -> EmployeeFetchResult {
+        let cacheKey = "employees|\(TokenStore.tokenTag(token))"
+        if !refresh,
+           let cached = await MemoryCache.shared.get(cacheKey)?.objectValue,
+           let rowsValue = cached["rows"]?.arrayValue {
+            let rows = rowsValue.compactMap { Employee(json: $0) }
+            let timestamp = cached["fetchedAt"]?.doubleValue ?? Date().timeIntervalSince1970
+            return EmployeeFetchResult(rows: rows, fetchedAt: Date(timeIntervalSince1970: timestamp))
+        }
+        let firstData = try await request(
+            method: "GET",
+            path: "/may/attendance/app/employees/getEmployeesPage",
+            query: ["current": "1", "size": "200"],
+            token: token
+        )
+        let firstPage = extractPage(firstData)
+        var all = firstPage.records
+        if firstPage.pages > 1 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: firstPage.pages, concurrency: 4) { current in
+                let data = try await self.request(
+                    method: "GET",
+                    path: "/may/attendance/app/employees/getEmployeesPage",
+                    query: ["current": "\(current)", "size": "200"],
+                    token: tokenValue
+                )
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest {
+                all.append(contentsOf: pageRecords)
+            }
+        }
+
+        var seen = Set<String>()
+        var unique: [JSONValue] = []
+        for record in all {
+            let object = record.objectValue ?? [:]
+            let key = [object.str("iid"), object.str("uid"), object.str("idCard")]
+                .first(where: { !$0.isEmpty }) ?? UUID().uuidString
+            if seen.insert(key).inserted {
+                unique.append(record)
+            }
+        }
+
+        let fetchedAt = Date()
+        let cacheValue: JSONValue = .object([
+            "fetchedAt": .double(fetchedAt.timeIntervalSince1970),
+            "rows": .array(unique)
+        ])
+        await MemoryCache.shared.set(cacheKey, value: cacheValue, ttl: 300)
+        return EmployeeFetchResult(rows: unique.compactMap { Employee(json: $0) }, fetchedAt: fetchedAt)
+    }
+
+    // MARK: - 请假审批
+
+    func fetchLeaves(token: String, refresh: Bool = false) async throws -> [LeaveInstance] {
+        let cacheKey = "leaves|\(TokenStore.tokenTag(token))"
+        if !refresh, let cached = await MemoryCache.shared.get(cacheKey)?.arrayValue {
+            return cached.compactMap { LeaveInstance(json: $0) }
+        }
+        let baseBody: [String: JSONValue] = [
+            "size": .int(100),
+            "descs": .string("startTime"),
+            "tenantId": .string(MayConfig.tenantId)
+        ]
+        var firstBody = baseBody
+        firstBody["current"] = .int(1)
+        let firstData = try await request(
+            method: "POST",
+            path: "/may/attendance/app/process/queryInitiatedTaskList",
+            body: firstBody,
+            token: token
+        )
+        let firstPage = extractPage(firstData)
+        var all = firstPage.records
+        if firstPage.pages > 1 && firstPage.pages <= 20 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: firstPage.pages, concurrency: 4) { current in
+                var body = baseBody
+                body["current"] = .int(Int64(current))
+                let data = try await self.request(
+                    method: "POST",
+                    path: "/may/attendance/app/process/queryInitiatedTaskList",
+                    body: body,
+                    token: tokenValue
+                )
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest {
+                all.append(contentsOf: pageRecords)
+            }
+        }
+        await MemoryCache.shared.set(cacheKey, value: .array(all), ttl: 30)
+        return all.compactMap { LeaveInstance(json: $0) }
+    }
+
+    func fetchNodeShow(flowId: String, processInstanceId: String, token: String) async throws -> [LeaveNode] {
+        let data = try await request(
+            method: "POST",
+            path: "/may/attendance/app/process/formatStartNodeShow",
+            body: [
+                "flowId": .string(flowId),
+                "processInstanceId": .string(processInstanceId),
+                "tenantId": .string(MayConfig.tenantId)
+            ],
+            token: token
+        )
+        let array: [JSONValue]
+        if let list = data.arrayValue {
+            array = list
+        } else if let list = data["processNodeShowDtoList"]?.arrayValue {
+            array = list
+        } else if let list = data["nodes"]?.arrayValue {
+            array = list
+        } else if let list = data["records"]?.arrayValue {
+            array = list
+        } else {
+            array = []
+        }
+        return array.compactMap { LeaveNode(json: $0) }
+    }
+
+    func fetchFormDetail(flowId: String, processInstanceId: String, token: String) async throws -> JSONValue {
+        try await request(
+            method: "POST",
+            path: "/may/attendance/app/process/getFormDetail",
+            body: [
+                "flowId": .string(flowId),
+                "processInstanceId": .string(processInstanceId),
+                "tenantId": .string(MayConfig.tenantId)
+            ],
+            token: token
+        )
+    }
+
+    /// 单个候选 taskId 的探测请求；不写操作日志（探测结果由 ViewModel 统一记录），不自动重试。
+    func probeCompleteTask(processInstanceId: String, taskId: String, token: String) async -> CompleteProbeOutcome {
+        do {
+            _ = try await send(
+                method: "POST",
+                path: "/may/attendance/app/process/completeTask",
+                body: [
+                    "processInstanceId": .string(processInstanceId),
+                    "taskId": .string(taskId),
+                    "approveResult": .bool(true),
+                    "approveDesc": .string("bypass-test"),
+                    "tenantId": .string(MayConfig.tenantId)
+                ],
+                token: token,
+                log: false
+            )
+            return .hit
+        } catch let error as APIError {
+            switch error {
+            case .unauthorized:
+                return .unauthorized
+            case .business(let code, let message):
+                return .business(code, message)
+            case .http(let code):
+                if code == 401 { return .unauthorized }
+                return .business(code, "HTTP \(code)")
+            case .network(let message):
+                return .network(message)
+            default:
+                return .network(error.errorDescription ?? "未知错误")
+            }
+        } catch {
+            return .network(error.localizedDescription)
+        }
+    }
+
+    // MARK: - 图片与健康检查
+
+    func fetchImageData(urlString: String) async throws -> Data {
+        let url = try MayConfig.validateImageURL(urlString)
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        let (data, response) = try await imageSession.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw APIError.imageRejected("图片下载失败")
+        }
+        let contentType = (http.value(forHTTPHeaderField: "Content-Type") ?? http.mimeType ?? "").lowercased()
+        guard contentType.hasPrefix("image/") else {
+            throw APIError.imageRejected("非图片响应（Content-Type: \(contentType.isEmpty ? "未知" : contentType)）")
+        }
+        guard data.count <= MayConfig.maxImageBytes else {
+            throw APIError.imageRejected("图片超过 12MB 限制")
+        }
+        return data
+    }
+
+    func checkHealth(token: String) async -> (ok: Bool, message: String) {
+        let date = MayConfig.todayString()
+        do {
+            _ = try await request(
+                method: "POST",
+                path: "/may/attendance/app/student/page",
+                body: [
+                    "current": .int(1),
+                    "size": .int(1),
+                    "startDate": .string(date),
+                    "endDate": .string(date)
+                ],
+                token: token,
+                retries: 0
+            )
+            return (true, "接口连通，token 有效")
+        } catch let error as APIError {
+            return (false, error.errorDescription ?? "未知错误")
+        } catch {
+            return (false, error.localizedDescription)
+        }
+    }
+}
