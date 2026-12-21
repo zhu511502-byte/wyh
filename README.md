@@ -50,7 +50,7 @@ TEAM_ID=XXXXXXXXXX DEFAULT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx sh scripts/bui
 仓库已带 `.github/workflows/unsigned-ipa.yml`：
 
 1. 把 `五月花查询-iOS/` 推送到 GitHub 仓库（main/master 分支，或手动触发 Actions）。
-2. Actions 在 `xcode-27` 运行器（Xcode 27 + iOS 27 SDK）运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。用 Xcode 27 / iOS 27 SDK 构建后，系统 `TabView` 在 iOS 26/27 上自动呈现官方 Liquid Glass 悬浮底栏；旧系统回退为经典底栏。
+2. Actions 在 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.6 SDK）运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。以 iOS 26+ SDK 构建后，系统 `TabView` 在 iOS 26/27 上自动呈现官方 Liquid Glass 悬浮底栏；旧系统回退为经典底栏。
 3. 在 Windows / macOS / Linux 上用 **Sideloadly**、**AltStore**、**爱思助手** 等工具打开该 IPA，登录自己的 Apple ID 完成签名安装。
    - 免费 Apple ID：7 天有效期，最多 3 个 App，需在设备上信任开发者证书（设置 → 通用 → VPN 与设备管理）。
    - 付费开发者账号：1 年有效期；若设备 UDID 未加入描述文件，仍可用 Sideloadly 的“签名 + 安装”流程。
@@ -258,8 +258,8 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
   - 长文本：字段图标 + 标签 + 多行正文；
   - 附件：`paperclip` 链接（HTTPS 可点击打开）；
   - 无 `formList` 时回退为扁平键值列表；表头显示「共 N 项」。
-- **iOS 27 原生官方液态玻璃底栏**：`RootView` 使用系统 `TabView` 标准 tab（`学生 / 教职工 / 请假 / 设置`），不绘制自定义底栏背景；GitHub Actions 改用 `xcode-27` 运行器（Xcode 27 + iOS 27 SDK）构建，应用在 iOS 26/27 上由系统自动呈现官方 Liquid Glass 悬浮玻璃底栏，并通过 `tabBarMinimizeBehavior(.onScrollDown)` 支持下滑收起（`#if compiler(>=6.2)` + `if #available(iOS 26.0, *)`，旧系统自动回退经典底栏）。工程部署目标保持 iOS 16.0。
-- **云构建**：`.github/workflows/unsigned-ipa.yml` 使用 `runs-on: xcode-27`，其余步骤不变。
+- **iOS 27 原生官方液态玻璃底栏**：`RootView` 使用系统 `TabView` 标准 tab（`学生 / 教职工 / 请假 / 设置`），不绘制自定义底栏背景；GitHub Actions 使用 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.6 SDK）。以 iOS 26+ SDK 构建后，应用在 iOS 26/27 上由系统自动呈现官方 Liquid Glass 悬浮玻璃底栏，并通过 `tabBarMinimizeBehavior(.onScrollDown)` 支持下滑收起（`#if compiler(>=6.2)` + `if #available(iOS 26.0, *)`，旧系统自动回退经典底栏）。工程部署目标保持 iOS 16.0。（GitHub 托管 `xcode-27` 运行器为 arm64 且未对私有仓库开放，故选用带 Xcode 26.6 的 Intel 运行器。）
+- **云构建**：`.github/workflows/unsigned-ipa.yml` 使用 `runs-on: macos-26-intel`（Xcode 26.6 / iOS 26.6 SDK），其余步骤不变。
 
 ---
 
@@ -312,7 +312,7 @@ iOS 应用沙盒不允许直接写系统公共目录。文件在“文件”App 
 确认流程 `status=1`；确认 `processInstanceId` 为 UUIDv1（第 13 位为 `1`）；B 方案 A 层覆盖 dm 10–200、N=46，B 层覆盖 N 20–90，C 层全量兜底（共 75,257 个候选）。若仍未命中，说明 N 明显超出 20–90、dm 超过 250，或服务端已改用随机 UUIDv4 / 其它 ID 生成器（属于“已修复”预期）。
 
 **Q6：iOS 版本要求？**
-工程部署目标 iOS 16.0；云构建使用 `xcode-27` 运行器（Xcode 27 + iOS 27 SDK）以启用 iOS 26/27 官方 Liquid Glass 底栏与原生 `glassEffect`。用旧版 Xcode 打开时，底栏与玻璃效果自动回退为经典样式（代码含 `#if compiler(>=6.2)` 与 `if #available(iOS 26.0, *)` 分支）。
+工程部署目标 iOS 16.0；云构建使用 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.6 SDK）以启用 iOS 26/27 官方 Liquid Glass 底栏与原生 `glassEffect`。用旧版 Xcode 打开时，底栏与玻璃效果自动回退为经典样式（代码含 `#if compiler(>=6.2)` 与 `if #available(iOS 26.0, *)` 分支）。
 
 **Q7：Android 上能直接打 IPA 吗？**
 IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `MayQuery.xcodeproj` 与两套构建脚本、GitHub Actions 工作流；在 Android 上把目录推到 GitHub 触发 Actions 即可拿到未签名 IPA，再用 Sideloadly（Android 无法运行，需 Windows/macOS/Linux）或他人设备签名安装。

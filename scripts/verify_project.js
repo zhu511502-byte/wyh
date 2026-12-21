@@ -182,7 +182,7 @@ const settingsViewSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LogsSett
 const workflowSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/unsigned-ipa.yml'), 'utf8');
 check('四 Tab：学生 / 教职工 / 请假 / 设置', ['"学生"', '"教职工"', '"请假"', '"设置"'].every((s) => rootSrc.includes(s)));
 check('系统原生 TabView 底栏 + iOS 26/27 收起行为', rootSrc.includes('TabView(selection: $selectedTab)') && rootSrc.includes('.tabBarMinimizeBehavior(.onScrollDown)') && (() => { try { return rootSrc.includes('if #available(iOS 26.0, *)'); } catch (e) { return false; } })());
-check('云构建使用 Xcode 27 运行器（iOS 27 SDK）', workflowSrc.includes('runs-on: xcode-27'));
+check('云构建使用 macos-26-intel（Xcode 26.6 / iOS 26 SDK，启用原生液态玻璃底栏）', workflowSrc.includes('runs-on: macos-26-intel'));
 check('学生页回改为液态玻璃卡片界面', studentSrc.includes('LiquidGlassBackground()') && studentSrc.includes('StatCard(') && studentSrc.includes('FilterChip(') && studentSrc.includes('PaginationBar(') && studentSrc.includes('StudentRowCard') && studentDetailSrc.includes('LiquidGlassBackground()') && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LegacyGlassComponents.swift')));
 check('教职工/请假页保持 insetGrouped 原生列表', [employeeSrc, leaveSrc].every((s) => s.includes('.listStyle(.insetGrouped)')));
 check('预览通用组件齐全', ['struct PreviewRow', 'struct StatusText', 'struct PlaceholderRow', 'struct MetricCell', 'struct PaginationRow'].every((s) => componentsSrc.includes(s)));

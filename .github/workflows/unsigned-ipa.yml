@@ -7,8 +7,9 @@ on:
 
 jobs:
   build:
-    # xcode-27 运行器自带 Xcode 27（iOS 27 SDK），系统 TabView 自动启用官方 Liquid Glass 底栏。
-    runs-on: xcode-27
+    # macos-26-intel 自带 Xcode 26.6（iOS 26.6 SDK）；以 iOS 26+ SDK 构建后，
+    # 系统 TabView 在 iOS 26/27 上自动呈现官方 Liquid Glass 悬浮玻璃底栏。
+    runs-on: macos-26-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
