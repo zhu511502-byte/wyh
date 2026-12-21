@@ -94,6 +94,7 @@ struct GlassSurfaceModifier: ViewModifier {
     }
 
     #if compiler(>=6.2)
+    @available(iOS 26.0, *)
     @ViewBuilder
     private func nativeGlass(_ content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
