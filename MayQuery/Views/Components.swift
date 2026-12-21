@@ -62,12 +62,9 @@ struct CardView<Content: View>: View {
 
     var body: some View {
         content
-            .padding(12)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.mayCard)
-            )
+            .glassSurface(cornerRadius: 22)
     }
 }
 
@@ -134,9 +131,9 @@ struct StatCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.mayCard))
+        .glassSurface(cornerRadius: 18, tint: color, shadow: false)
     }
 }
 
@@ -168,9 +165,28 @@ struct FilterChip: View {
             }
             Text(title).font(.caption.weight(.medium)).lineLimit(1)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Capsule().fill(active ? Color.mayPrimary.opacity(0.16) : Color(UIColor.tertiarySystemFill)))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background {
+            ZStack {
+                Capsule(style: .continuous).fill(.ultraThinMaterial)
+                if active {
+                    Capsule(style: .continuous).fill(Color.mayPrimary.opacity(0.16))
+                }
+            }
+        }
+        .overlay(
+            Capsule(style: .continuous).strokeBorder(
+                LinearGradient(
+                    colors: active
+                        ? [Color.mayPrimary.opacity(0.65), Color.mayPrimary.opacity(0.25)]
+                        : [Color.white.opacity(0.8), Color.white.opacity(0.18)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 1
+            )
+        )
         .foregroundStyle(active ? Color.mayPrimary : Color.primary)
     }
 }
@@ -231,7 +247,9 @@ struct PaginationBar: View {
             .disabled(page >= safeTotalPages)
         }
         .font(.footnote.weight(.semibold))
-        .padding(.vertical, 6)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .glassSurface(cornerRadius: 20, shadow: false)
     }
 }
 

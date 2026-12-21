@@ -34,7 +34,7 @@ struct LeaveDetailView: View {
             }
             .padding(12)
         }
-        .background(Color.mayBackground)
+        .background(LiquidGlassBackground())
         .navigationTitle("请假流程详情")
         .navigationBarTitleDisplayMode(.inline)
         .task {

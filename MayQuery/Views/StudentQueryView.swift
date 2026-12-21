@@ -63,7 +63,7 @@ struct StudentQueryView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 24)
             }
-            .background(Color.mayBackground)
+            .background(LiquidGlassBackground())
             .scrollDismissesKeyboard(.interactively)
             .refreshable {
                 await vm.load(refresh: true)
@@ -164,7 +164,7 @@ struct StudentQueryView: View {
                 }
             }
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.mayCard))
+            .glassSurface(cornerRadius: 18, shadow: false)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {

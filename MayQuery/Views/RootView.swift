@@ -29,5 +29,7 @@ struct RootView: View {
                 .tag(3)
         }
         .tint(Color.mayPrimary)
+        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
     }
 }

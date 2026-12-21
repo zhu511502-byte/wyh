@@ -35,12 +35,15 @@ function walk(dir, out = []) {
 // 1. 工程文件存在且引用全部源码
 const pbx = fs.readFileSync(path.join(ROOT, 'MayQuery.xcodeproj/project.pbxproj'), 'utf8');
 const swiftFiles = walk(path.join(ROOT, 'MayQuery')).filter((f) => f.endsWith('.swift'));
+const cFiles = walk(path.join(ROOT, 'MayQuery')).filter((f) => f.endsWith('.c'));
 check('Swift 源文件数量 > 20', swiftFiles.length >= 20, `实际 ${swiftFiles.length}`);
+check('C 源文件存在（SM2/SM3）', cFiles.length >= 2, `实际 ${cFiles.length}`);
 let missing = [];
-for (const file of swiftFiles) {
+for (const file of [...swiftFiles, ...cFiles]) {
   if (!pbx.includes(`/* ${path.basename(file)} in Sources */`)) missing.push(file);
 }
-check('所有 Swift 文件都在 pbxproj 的 Sources 中', missing.length === 0, missing.join(', '));
+check('所有 Swift/C 文件都在 pbxproj 的 Sources 中', missing.length === 0, missing.join(', '));
+check('pbxproj 指定 bridging header', pbx.includes('SWIFT_OBJC_BRIDGING_HEADER = "MayQuery/MayQuery-Bridging-Header.h";'));
 check('pbxproj 引用 Assets.xcassets', pbx.includes('Assets.xcassets in Resources'));
 check('pbxproj 指定 Info.plist', pbx.includes('INFOPLIST_FILE = Config/Info.plist;'));
 check('pbxproj 指定 Bundle ID', pbx.includes('PRODUCT_BUNDLE_IDENTIFIER = com.may.studentquery;'));
@@ -123,6 +126,17 @@ check('导出代码使用 UTF-8 BOM', exportSrc.includes('\\u{FEFF}'));
 check('学生导出 29 列声明', exportSrc.includes('"导出时间"') && exportSrc.includes('"序号", "姓名", "身份证号", "studentId", "行政班ID", "行政班", "教学班ID", "教学班"'));
 check('教职工导出文件名', exportSrc.includes('教职工信息.txt'));
 check('学生导出文件名', exportSrc.includes('学生考勤归寝-'));
+
+// 8. 登录 / 账号 / 液态玻璃
+const apiSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/MayAPI.swift'), 'utf8');
+const sm2Src = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/SM2Crypto.swift'), 'utf8');
+const storeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/TokenStore.swift'), 'utf8');
+const glassSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift'), 'utf8');
+check('登录接口路径正确', apiSrc.includes('"/auth/may/attendance/login"'));
+check('SM2 公钥与规格一致', sm2Src.includes('04298364ec840088475eae92a591e01284d1abefcda348b47eb324bb521bb03b0b2a5bc393f6b71dabb8f15c99a0050818b56b23f31743b93df9cf8948f15ddb54'));
+check('账号管理已实现', storeSrc.includes('func saveLogin') && storeSrc.includes('func switchTo') && storeSrc.includes('func remove'));
+check('液态玻璃含原生 glassEffect 与回退', glassSrc.includes('glassEffect') && glassSrc.includes('ultraThinMaterial'));
+check('登录页与账号管理页存在', fs.existsSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift')));
 
 console.log('');
 if (failures === 0) {

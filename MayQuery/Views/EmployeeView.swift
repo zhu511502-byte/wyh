@@ -57,7 +57,7 @@ struct EmployeeView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 24)
             }
-            .background(Color.mayBackground)
+            .background(LiquidGlassBackground())
             .scrollDismissesKeyboard(.interactively)
             .refreshable {
                 await vm.load(refresh: true)
@@ -265,7 +265,7 @@ struct EmployeeDetailSheet: View {
                 }
                 .padding(12)
             }
-            .background(Color.mayBackground)
+            .background(LiquidGlassBackground())
             .navigationTitle("教职工详情")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -69,6 +69,8 @@ function addBuildFile(fileRefId, fileName, phaseName) {
 
 function classify(name) {
   if (name.endsWith('.swift')) return 'sourcecode.swift';
+  if (name.endsWith('.c')) return 'sourcecode.c.c';
+  if (name.endsWith('.h')) return 'sourcecode.c.h';
   if (name.endsWith('.storyboard')) return 'file.storyboard';
   if (name.endsWith('.xib')) return 'file.xib';
   if (name.endsWith('.png')) return 'image.png';
@@ -107,7 +109,7 @@ function collectDirectory(dirPath, groupPathLabel) {
       const refId = addFileRef(fullPath, fileType);
       fileIds.push(refId);
       children.push(`${refId} /* ${entry.name} */`);
-      if (entry.name.endsWith('.swift')) {
+      if (entry.name.endsWith('.swift') || entry.name.endsWith('.c')) {
         const buildId = addBuildFile(refId, entry.name, 'Sources');
         sourceBuildIds.push(buildId);
       } else if (isResource(entry.name)) {
@@ -249,6 +251,7 @@ const targetCommonSettings = {
   PRODUCT_BUNDLE_IDENTIFIER: 'com.may.studentquery',
   PRODUCT_NAME: '"$(TARGET_NAME)"',
   SWIFT_EMIT_LOC_STRINGS: 'YES',
+  SWIFT_OBJC_BRIDGING_HEADER: '"MayQuery/MayQuery-Bridging-Header.h"',
   SWIFT_STRICT_CONCURRENCY: 'minimal',
   SWIFT_VERSION: '5.0',
   TARGETED_DEVICE_FAMILY: '"1,2"',

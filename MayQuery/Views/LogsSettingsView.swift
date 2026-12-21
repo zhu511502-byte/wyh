@@ -11,13 +11,23 @@ struct LogsSettingsView: View {
     @State private var healthOK: Bool?
     @State private var healthMessage = ""
     @State private var cacheClearedTip = ""
+    @State private var showAccounts = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Token 与接口") {
+                Section("账号与 Token") {
+                    if let active = tokenStore.activeAccount {
+                        LabeledContent("当前账号", value: "\(active.displayName)（\(active.maskedAccount)）")
+                        LabeledContent("角色", value: active.roleText)
+                    }
                     LabeledContent("Token 来源", value: tokenStore.source)
                     LabeledContent("Token 状态", value: tokenStore.hasToken ? "已设置" : "未设置")
+                    Button {
+                        showAccounts = true
+                    } label: {
+                        Label("账号管理与登录", systemImage: "person.2.badge.gearshape.fill")
+                    }
 
                     Button {
                         Task { await runHealthCheck() }
@@ -114,6 +124,9 @@ struct LogsSettingsView: View {
             .onChange(of: settings.candidateWindowMs) { newValue in
                 if newValue < 10 { settings.candidateWindowMs = 10 }
                 if newValue > 3000 { settings.candidateWindowMs = 3000 }
+            }
+            .sheet(isPresented: $showAccounts) {
+                TokenSheet { }
             }
         }
     }

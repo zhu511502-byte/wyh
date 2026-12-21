@@ -48,7 +48,7 @@ struct LeaveConsoleView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 24)
             }
-            .background(Color.mayBackground)
+            .background(LiquidGlassBackground())
             .refreshable {
                 await vm.load(refresh: true)
             }

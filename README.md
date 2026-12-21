@@ -78,13 +78,20 @@ sh scripts/make_unsigned_ipa.sh
 │  └─ Info.plist                          # 显示名、版本、MAYDefaultToken、文件共享
 ├─ MayQuery/
 │  ├─ MayQueryApp.swift                   # @main 入口，注入 AppSettings / TokenStore
+│  ├─ MayQuery-Bridging-Header.h          # Swift 桥接 C 加密库
+│  ├─ Crypto/
+│  │  ├─ sm3.h / sm3.c                    # SM3 哈希（国密，纯 C）
+│  │  └─ sm2.h / sm2.c                    # SM2 加密（C1C3C2，Jacobian 点运算，纯 C）
 │  ├─ Models/
 │  │  ├─ JSONValue.swift                  # 通用 JSON 值、扁平化、类型兼容
-│  │  └─ Models.swift                     # 学生/课程/归寝/教职工/请假模型
+│  │  ├─ Models.swift                     # 学生/课程/归寝/教职工/请假模型
+│  │  └─ AccountModels.swift              # LoginUser / LoginResult / SavedAccount
 │  ├─ Services/
 │  │  ├─ MayConfig.swift                  # 基础地址、白名单、PII 脱敏、日期格式
-│  │  ├─ MayAPI.swift                     # URLSession actor：分页并发、缓存、重试、图片、探测
-│  │  ├─ TokenStore.swift                 # token 读写（UserDefaults，SHA-256 缓存标签）
+│  │  ├─ MayAPI.swift                     # URLSession actor：登录、分页并发、缓存、重试、图片、探测
+│  │  ├─ SM2Crypto.swift                  # Swift 调用 C 的 SM2 加密封装
+│  │  ├─ KeychainStore.swift              # 可选记住密码（Keychain 通用密码项）
+│  │  ├─ TokenStore.swift                 # 当前 token + 多账号管理（UserDefaults + Keychain）
 │  │  ├─ AppSettings.swift                # 显示完整 PII、候选窗口毫秒
 │  │  ├─ MemoryCache.swift                # 进程内 TTL 缓存（按 token 哈希隔离）
 │  │  ├─ AuditLog.swift                   # 脱敏操作日志（Documents/audit_log.json）
@@ -97,14 +104,16 @@ sh scripts/make_unsigned_ipa.sh
 │  │  └─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 20 候选探测
 │  ├─ Views/
 │  │  ├─ RootView.swift                   # 四个 Tab：学生 / 教职工 / 请假 / 日志与设置
+│  │  ├─ LiquidGlass.swift                # 液态玻璃背景、卡片表面、按钮样式
 │  │  ├─ StudentQueryView.swift           # 日期、班级、状态、搜索、统计卡、分页
 │  │  ├─ StudentDetailView.swift          # 基础信息、课程考勤、归寝、照片预览
 │  │  ├─ EmployeeView.swift               # 教职工列表、详情、复制、导出
 │  │  ├─ LeaveConsoleView.swift           # 我发起的流程列表
 │  │  ├─ LeaveDetailView.swift            # 节点时间线、表单、审批验证与进度
 │  │  ├─ LogsSettingsView.swift           # 健康检查、脱敏开关、候选窗口、日志
-│  │  ├─ TokenSheet.swift                 # Token 设置弹窗
-│  │  └─ Components.swift                 # 通用卡片/Badge/分页/分享面板等
+│  │  ├─ LoginView.swift                  # 小程序账号登录（SM2 加密密码）
+│  │  ├─ TokenSheet.swift                 # 账号管理 + 手动 Token 弹窗
+│  │  └─ Components.swift                 # 通用玻璃卡片/Badge/分页/分享面板等
 │  └─ Assets.xcassets/                    # AppIcon（18 个尺寸）与 AccentColor
 ├─ scripts/
 │  ├─ build_ipa.sh                        # 已签名 IPA 一键构建
@@ -129,7 +138,9 @@ node scripts/gen_xcodeproj.js
 
 | 规格 | 实现 |
 |---|---|
-| FR-01 Token 设置与校验 | 右上角钥匙按钮打开 `TokenSheet`；密码型输入框、保存到 `UserDefaults("mayToken")`、清除、来源显示；`Settings` 页健康检查用 `student/page size=1` 校验 token |
+| FR-01 Token 设置与校验 | 右上角钥匙按钮打开 `TokenSheet`（账号与 Token 管理）；手动 token 输入框、保存到 `UserDefaults("mayToken")`、清除、来源显示；`Settings` 页健康检查用 `student/page size=1` 校验 token |
+| FR-01a 登录获取 Token | `LoginView`：账号 + 密码，密码在本地用内置 SM2 公钥加密（C1C3C2，与 sm-crypto `sm2.doEncrypt(...,1)` 输出一致），调用 `POST /auth/may/attendance/login`，成功后自动保存 `data.token` 与 `data.user`（姓名/角色/班级/身份证/手机号等） |
+| FR-01b 账号管理 | 多账号保存、切换、重新登录、删除；当前账号高亮；可选「记住密码」存入 Keychain，删除账号同步清理；支持手动 Token 模式；删除当前账号自动切到下一个或清空 |
 | FR-02 按日期拉取全校考勤 | `MayAPI.fetchStudents`：`student/page`，`size=200`，并发 6，按 `studentId` 去重，缓存 180s，键含 token 哈希与前缀日期 |
 | FR-03 筛选与统计 | 关键词（姓名/身份证/studentId/班级）、班级下拉（`classPageSelector` 缓存 600s）、状态下拉（`dayStatus` facets）；统计卡：筛选人数、正常/迟到/请假/缺卡节次、迟到分钟；本地分页 50 条/页 |
 | FR-04 学生详情汇总 | 点击学生行进入 `StudentDetailView`：姓名、脱敏身份证（可切换完整）、行政班/教学班、节次、总学时、统计卡 |
@@ -213,6 +224,27 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 - 写入 `Info.plist` 的 `MAYDefaultToken` 键，源码中通过 `Bundle.main.object(forInfoDictionaryKey:)` 读取；
 - 未注入时为空字符串，需在页面首次设置。
 
+### 4.6 账号登录与 SM2 加密
+
+- **登录接口**：`POST /auth/may/attendance/login`，请求体 `{"account":"<账号>","password":"<SM2 密文>"}`（不带 token 头），响应 `data.token` 与 `data.user`。
+- **SM2 实现**：`MayQuery/Crypto/sm2.c` + `sm3.c` 为纯 C 实现（不依赖第三方库），通过 `MayQuery-Bridging-Header.h` 暴露给 Swift；`SM2Crypto.encrypt` 使用内置公钥加密 UTF-8 密码，输出十六进制 `C1(x||y) || C3 || C2`（**不带 04 前缀**，与 `sm-crypto` 的 mode=1 完全一致）。
+- **算法验证**（本机 clang 编译 C 测试 + Node BigInt 独立参考实现）：
+  - SM3(`abc`) = `66c7f0f4…4ba8e0`，SM3(`abcd`×16) = `debe9ff9…0c5732`，符合国标向量；
+  - 固定 k 下 C 输出与 JS BigInt 参考实现逐字节一致；
+  - 用自选私钥 d 推导公钥，C 加密后由 JS 解密，7/13/0/100 字节消息全部还原（覆盖多块 KDF）；
+  - 单次加密约 20–30ms（含进程启动）。
+- **账号存储**：账号列表与 token/用户资料保存于 `UserDefaults("mayAccounts" / "mayActiveAccountId" / "mayToken")`；勾选「记住密码」时密码写入 Keychain（service `com.may.studentquery.accounts`，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），日志与导出文件不含密码。
+- **账号管理入口**：学生页右上角钥匙按钮；设置页「账号管理与登录」。支持切换账号（token 变化后各 Tab 自动重新加载）、重新登录当前账号（预填账号与已保存密码）、删除账号（同步删 Keychain 密码）、手动 Token 模式。
+
+### 4.7 液态玻璃（Liquid Glass）
+
+- `LiquidGlass.swift` 提供：
+  - `LiquidGlassBackground`：系统分组背景 + 三个缓慢漂移的蓝/青/紫光斑（10s 往复动画）；
+  - `.glassSurface(cornerRadius:tint:shadow:)`：卡片/统计卡/分页条/输入框表面；
+  - `GlassPrimaryButtonStyle`、`GlassIconButtonStyle`、`GlassPillButtonStyle`：主按钮、圆形图标按钮、胶囊按钮。
+- **原生 Liquid Glass**：当使用 Xcode 26（Swift 编译器 ≥ 6.2）且运行在 iOS 26+ 时，自动走系统 `.glassEffect(.regular[.tint()].interactive(), in: RoundedRectangle(...))`；Xcode 16.4 / iOS 16–25 使用 `.ultraThinMaterial` + 高光渐变描边 + 柔和阴影的等效视觉。
+- 已应用页面：学生查询、学生详情、教职工、请假列表/详情、登录、账号管理；TabBar 使用 `.toolbarBackground(.ultraThinMaterial, for: .tabBar)`。
+
 ---
 
 ## 5. 测试清单（对应规格 6.1）
@@ -220,6 +252,10 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | 用例 | 在 iOS 上如何验证 | 预期 |
 |---|---|---|
 | TC-01 健康检查 | 日志与设置 → 接口连通性检查 | 显示“接口连通，token 有效” |
+| TC-01a 账号登录 | 右上角钥匙 → 登录小程序账号，输入账号密码 | 密码经 SM2 加密后登录成功；显示姓名/角色/班级；token 自动生效，各页自动刷新 |
+| TC-01b 账号管理 | 登录第二个账号 → 账号管理里切换、重新登录、删除 | 当前账号高亮；切换后 token 与数据随之变化；删除当前账号自动切到下一个或清空；Keychain 密码同步清除 |
+| TC-01c 记住密码 | 勾选记住密码登录 → 退出后重新打开登录页 | 账号与密码自动预填（来自 Keychain）；取消勾选后再次登录会删除已存密码 |
+| TC-01d 液态玻璃 | 浏览学生/教职工/请假/登录/账号管理页 | 卡片与按钮为半透明玻璃质感、背景光斑缓慢流动；iOS 26 真机走原生 glassEffect |
 | TC-02 学生列表 | 学生页选 2026-12-21，刷新 | 共 3,572 条，18 页并发拉取；统计卡：正常/迟到/请假/缺卡节次合计与迟到分钟正确 |
 | TC-03 筛选 | 搜索“张”、班级“预科2班”、状态“缺卡” | 列表、人数、统计卡同步变化；翻页重置到第 1 页 |
 | TC-04 学生详情 | 点击任一学生 | 名片区、汇总卡、课程考勤、归寝记录加载完成 |

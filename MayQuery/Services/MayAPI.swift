@@ -93,7 +93,9 @@ actor MayAPI {
         request.timeoutInterval = MayConfig.apiTimeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(token, forHTTPHeaderField: MayConfig.tokenHeader)
+        if !token.isEmpty {
+            request.setValue(token, forHTTPHeaderField: MayConfig.tokenHeader)
+        }
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
         }
@@ -220,6 +222,27 @@ actor MayAPI {
             return PageData(records: array, total: array.count, pages: 1, current: 1, size: array.count)
         }
         return PageData(records: [], total: 0, pages: 1, current: 1, size: 0)
+    }
+
+    // MARK: - 登录（SM2 密文密码）
+
+    /// 登录小程序账号：passwordCipherHex 为 SM2 加密后的十六进制密文（C1C3C2）。
+    func login(account: String, passwordCipherHex: String) async throws -> LoginResult {
+        let data = try await request(
+            method: "POST",
+            path: "/auth/may/attendance/login",
+            body: [
+                "account": .string(account),
+                "password": .string(passwordCipherHex)
+            ],
+            token: "",
+            retries: 1
+        )
+        guard let token = data["token"]?.stringValue, !token.isEmpty else {
+            throw APIError.decoding("登录响应缺少 token")
+        }
+        let user = LoginUser(json: data["user"] ?? .null)
+        return LoginResult(token: token, user: user)
     }
 
     // MARK: - 学生查询

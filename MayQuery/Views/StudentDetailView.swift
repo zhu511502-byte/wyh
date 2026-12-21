@@ -36,7 +36,7 @@ struct StudentDetailView: View {
             }
             .padding(12)
         }
-        .background(Color.mayBackground)
+        .background(LiquidGlassBackground())
         .navigationTitle(row.studentName.isEmpty ? "学生详情" : row.studentName)
         .navigationBarTitleDisplayMode(.inline)
         .task {
