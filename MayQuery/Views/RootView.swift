@@ -19,17 +19,15 @@ struct RootView: View {
                 .tag(1)
             LeaveConsoleView()
                 .tabItem {
-                    Label("请假", systemImage: "checklist")
+                    Label("请假", systemImage: "calendar")
                 }
                 .tag(2)
             LogsSettingsView()
                 .tabItem {
-                    Label("日志与设置", systemImage: "gearshape")
+                    Label("设置", systemImage: "gearshape")
                 }
                 .tag(3)
         }
-        .tint(Color.mayPrimary)
-        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
+        .tint(.indigo)
     }
 }

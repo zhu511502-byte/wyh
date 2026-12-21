@@ -16,7 +16,20 @@ struct LogsSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("账号与 Token") {
+                Section {
+                    Picker(selection: $settings.appearance) {
+                        ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
+                    } label: {
+                        Label("外观", systemImage: "circle.lefthalf.filled")
+                    }
+                    .pickerStyle(.menu)
+                } header: {
+                    Text("显示")
+                } footer: {
+                    Text("界面会跟随系统的文字大小设置。")
+                }
+
+                Section {
                     if let active = tokenStore.activeAccount {
                         LabeledContent("当前账号", value: "\(active.displayName)（\(active.maskedAccount)）")
                         LabeledContent("角色", value: active.roleText)
@@ -36,7 +49,7 @@ struct LogsSettingsView: View {
                             Label("接口连通性检查", systemImage: "waveform.path.ecg")
                             Spacer()
                             if checking {
-                                ProgressView().scaleEffect(0.7)
+                                ProgressView()
                             }
                         }
                     }
@@ -49,6 +62,8 @@ struct LogsSettingsView: View {
                     }
 
                     LabeledContent("服务地址", value: MayConfig.baseURLString)
+                } header: {
+                    Text("账号与 Token")
                 }
 
                 Section {
@@ -110,17 +125,18 @@ struct LogsSettingsView: View {
                     .disabled(log.entries.isEmpty)
                 }
 
-                Section("关于") {
+                Section {
                     LabeledContent("版本", value: MayConfig.appVersion)
                     LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "com.may.studentquery")
                     LabeledContent("内置 Token", value: tokenStore.bundledDefaultToken.isEmpty ? "未注入" : "已注入")
                     Text("五月花查询台 iOS 版 · 依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0 实现。默认只读查询；审批验证需二次确认并写入操作日志。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                } header: {
+                    Text("关于")
                 }
             }
-            .navigationTitle("日志与设置")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("设置")
             .onChange(of: settings.candidateWindowMs) { newValue in
                 if newValue < 10 { settings.candidateWindowMs = 10 }
                 if newValue > 3000 { settings.candidateWindowMs = 3000 }
@@ -153,18 +169,21 @@ struct AuditLogView: View {
     var body: some View {
         List {
             if log.entries.isEmpty {
-                EmptyStateView(title: "暂无日志", subtitle: "查询、导出与审批验证会记录在这里（已脱敏）", icon: "doc.text")
-                    .listRowBackground(Color.clear)
+                PlaceholderRow(
+                    title: "暂无日志",
+                    message: "查询、导出与审批验证会记录在这里（已脱敏）。",
+                    icon: "doc.text"
+                )
             } else {
                 ForEach(log.entries) { entry in
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
                             Text(entry.method)
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.mayPrimary.opacity(0.15)))
-                                .foregroundStyle(Color.mayPrimary)
+                                .background(Capsule().fill(Color.indigo.opacity(0.15)))
+                                .foregroundStyle(Color.indigo)
                             Text(entry.path)
                                 .font(.system(.caption2, design: .monospaced))
                                 .lineLimit(1)
@@ -184,9 +203,11 @@ struct AuditLogView: View {
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                     }
+                    .padding(.vertical, 2)
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle("操作日志")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

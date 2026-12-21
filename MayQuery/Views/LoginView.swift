@@ -29,14 +29,95 @@ struct LoginView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    headerCard
-                    formCard
+            Form {
+                Section {
+                    LabeledContent("账号") {
+                        TextField("学号 / 工号 / 账号", text: $account)
+                            .multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .textContentType(.username)
+                    }
+
+                    HStack(spacing: 8) {
+                        Label("密码", systemImage: "lock")
+                        Spacer(minLength: 8)
+                        if showPassword {
+                            TextField("登录密码", text: $password)
+                                .multilineTextAlignment(.trailing)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .textContentType(.password)
+                        } else {
+                            SecureField("登录密码", text: $password)
+                                .multilineTextAlignment(.trailing)
+                                .textContentType(.password)
+                        }
+                        Button {
+                            showPassword.toggle()
+                        } label: {
+                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(showPassword ? "隐藏密码" : "显示密码")
+                    }
+
+                    Toggle(isOn: $rememberPassword) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("记住密码")
+                            Text("存入系统 Keychain，可在账号管理中删除")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(.indigo)
+                } header: {
+                    Text("智慧五月花账号")
+                } footer: {
+                    Text("密码在本地用 SM2 公钥加密后发送到登录接口，成功即获取 token 并自动保存到账号管理。")
                 }
-                .padding(14)
+
+                Section {
+                    if loading {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("正在 SM2 加密密码并登录…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if let errorMessage {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                            Text(errorMessage)
+                                .font(.footnote)
+                        }
+                    }
+
+                    Button {
+                        Task { await performLogin() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Spacer()
+                            if loading {
+                                ProgressView().tint(.white)
+                            } else {
+                                Image(systemName: "arrow.right.circle.fill")
+                            }
+                            Text(loading ? "登录中…" : "登录并获取 Token")
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(loading || account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                } footer: {
+                    Text("POST /auth/may/attendance/login · account + SM2(password, C1C3C2)")
+                }
             }
-            .background(LiquidGlassBackground())
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("登录小程序账号")
             .navigationBarTitleDisplayMode(.inline)
@@ -46,143 +127,6 @@ struct LoginView: View {
                 }
             }
         }
-    }
-
-    private var headerCard: some View {
-        CardView {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.mayPrimary, Color(red: 0.35, green: 0.75, blue: 1.0)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 52, height: 52)
-                    Image(systemName: "person.badge.key.fill")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("智慧五月花账号登录")
-                        .font(.headline)
-                    Text("密码在本地用 SM2 公钥加密后发送到登录接口，成功即获取 token 并自动保存到账号管理。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private var formCard: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: 12) {
-                fieldLabel("账号")
-                inputField(icon: "person.fill") {
-                    TextField("学号 / 工号 / 登录账号", text: $account)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.username)
-                        .font(.subheadline)
-                }
-
-                fieldLabel("密码")
-                inputField(icon: "lock.fill") {
-                    if showPassword {
-                        TextField("登录密码", text: $password)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .textContentType(.password)
-                            .font(.subheadline)
-                    } else {
-                        SecureField("登录密码", text: $password)
-                            .textContentType(.password)
-                            .font(.subheadline)
-                    }
-                    Button {
-                        showPassword.toggle()
-                    } label: {
-                        Image(systemName: showPassword ? "eye.slash" : "eye")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(showPassword ? "隐藏密码" : "显示密码")
-                }
-
-                Toggle(isOn: $rememberPassword) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("记住密码").font(.subheadline)
-                        Text("存入系统 Keychain，可在账号管理中删除")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .tint(Color.mayPrimary)
-
-                if loading {
-                    HStack(spacing: 8) {
-                        ProgressView().scaleEffect(0.8)
-                        Text("正在 SM2 加密密码并登录…")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                if let errorMessage {
-                    ErrorBanner(message: errorMessage)
-                }
-
-                Button {
-                    Task { await performLogin() }
-                } label: {
-                    HStack(spacing: 6) {
-                        if loading {
-                            ProgressView().tint(.white).scaleEffect(0.8)
-                        } else {
-                            Image(systemName: "arrow.right.circle.fill")
-                        }
-                        Text(loading ? "登录中…" : "登录并获取 Token")
-                    }
-                }
-                .buttonStyle(GlassPrimaryButtonStyle())
-                .disabled(loading || account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-
-                Text("登录请求：POST /auth/may/attendance/login，参数 account 与 SM2 加密后的 password（C1C3C2）。登录成功后 token 写入本机账号列表，可在「账号管理」中切换或删除。")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func fieldLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.bottom, -6)
-    }
-
-    private func inputField<Content: View>(icon: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.footnote)
-                .foregroundStyle(Color.mayPrimary)
-                .frame(width: 18)
-            content()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.ultraThinMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
-        )
     }
 
     private func performLogin() async {

@@ -127,16 +127,33 @@ check('学生导出 29 列声明', exportSrc.includes('"导出时间"') && expor
 check('教职工导出文件名', exportSrc.includes('教职工信息.txt'));
 check('学生导出文件名', exportSrc.includes('学生考勤归寝-'));
 
-// 8. 登录 / 账号 / 液态玻璃
+// 8. 登录 / 账号 / 原生简洁 UI（对照 MayQueryPreview）
 const apiSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/MayAPI.swift'), 'utf8');
 const sm2Src = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/SM2Crypto.swift'), 'utf8');
 const storeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/TokenStore.swift'), 'utf8');
-const glassSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift'), 'utf8');
 check('登录接口路径正确', apiSrc.includes('"/auth/may/attendance/login"'));
 check('SM2 公钥与规格一致', sm2Src.includes('04298364ec840088475eae92a591e01284d1abefcda348b47eb324bb521bb03b0b2a5bc393f6b71dabb8f15c99a0050818b56b23f31743b93df9cf8948f15ddb54'));
 check('账号管理已实现', storeSrc.includes('func saveLogin') && storeSrc.includes('func switchTo') && storeSrc.includes('func remove'));
-check('液态玻璃含原生 glassEffect 与回退', glassSrc.includes('glassEffect') && glassSrc.includes('ultraThinMaterial'));
 check('登录页与账号管理页存在', fs.existsSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift')));
+
+// 8b. 预览稿风格：insetGrouped List、原生控件、共享组件、外观偏好
+const componentsSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/Components.swift'), 'utf8');
+const rootSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/RootView.swift'), 'utf8');
+const settingsSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/AppSettings.swift'), 'utf8');
+const appSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/MayQueryApp.swift'), 'utf8');
+const studentSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/StudentQueryView.swift'), 'utf8');
+const employeeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/EmployeeView.swift'), 'utf8');
+const leaveSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LeaveConsoleView.swift'), 'utf8');
+const settingsViewSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LogsSettingsView.swift'), 'utf8');
+check('四 Tab：学生 / 教职工 / 请假 / 设置', ['"学生"', '"教职工"', '"请假"', '"设置"'].every((s) => rootSrc.includes(s)));
+check('预览通用组件齐全', ['struct PreviewRow', 'struct StatusText', 'struct PlaceholderRow', 'struct MetricCell', 'struct PaginationRow'].every((s) => componentsSrc.includes(s)));
+check('主页面均为 insetGrouped 列表', [studentSrc, employeeSrc, leaveSrc].every((s) => s.includes('.listStyle(.insetGrouped)')));
+check('设置页为 Form + 外观选择', settingsViewSrc.includes('Form {') && settingsViewSrc.includes('$settings.appearance'));
+check('外观偏好接入根视图', settingsSrc.includes('enum AppAppearance') && appSrc.includes('.preferredColorScheme(settings.appearance.colorScheme)'));
+check('Tab 主色为 indigo', rootSrc.includes('.tint(.indigo)') && appSrc.includes('.tint(.indigo)'));
+check('学生页含日期/班级/状态筛选与考勤概览', studentSrc.includes('DatePicker(selection: $vm.selectedDate') && studentSrc.includes('Picker(selection: $vm.classId)') && studentSrc.includes('Picker(selection: $vm.statusFilter)') && studentSrc.includes('考勤概览'));
+check('登录页与账号管理采用原生 Form/List', fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift'), 'utf8').includes('Form {') && fs.readFileSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift'), 'utf8').includes('.listStyle(.insetGrouped)'));
+check('旧液态玻璃文件已移除', !fs.existsSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift')));
 
 console.log('');
 if (failures === 0) {

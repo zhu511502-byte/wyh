@@ -11,6 +11,8 @@ struct MayQueryApp: App {
             RootView()
                 .environmentObject(settings)
                 .environmentObject(tokenStore)
+                .tint(.indigo)
+                .preferredColorScheme(settings.appearance.colorScheme)
         }
     }
 }

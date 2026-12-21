@@ -5,62 +5,77 @@ import SwiftUI
 struct LeaveConsoleView: View {
     @EnvironmentObject private var tokenStore: TokenStore
     @StateObject private var vm = LeaveViewModel()
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @State private var filter = LeaveFilter.all
+
+    private var requests: [LeaveInstance] {
+        vm.items.filter { filter.includes($0.status) }
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 10) {
-                    introCard
+            List {
+                Section("筛选") {
+                    if typeSize.isAccessibilitySize {
+                        filterPicker.pickerStyle(.menu)
+                    } else {
+                        filterPicker.pickerStyle(.segmented)
+                    }
+                }
 
-                    if let errorMessage = vm.errorMessage {
+                if let errorMessage = vm.errorMessage {
+                    Section {
                         ErrorBanner(message: errorMessage, onRetry: {
                             Task { await vm.load(refresh: true) }
                         })
                     }
+                }
 
-                    SectionTitle(
-                        title: "我发起的流程",
-                        subtitle: subtitleText,
-                        icon: "tray.full.fill"
-                    )
-
+                Section {
                     if vm.loading && vm.items.isEmpty {
                         LoadingRow(text: "正在拉取 queryInitiatedTaskList…")
-                    } else if vm.items.isEmpty {
-                        EmptyStateView(
-                            title: "暂无我发起的流程",
-                            subtitle: "使用学生 token 提交「周末离校请假」后，可在此查看节点并做审批验证",
-                            icon: "checklist"
+                    } else if requests.isEmpty {
+                        PlaceholderRow(
+                            title: "暂无记录",
+                            message: vm.items.isEmpty ? "使用学生 token 提交「周末离校请假」后，可在此查看节点。" : "可切换筛选查看其他记录。",
+                            icon: "tray"
                         )
                     } else {
-                        ForEach(vm.items) { item in
+                        ForEach(requests) { item in
                             NavigationLink {
                                 LeaveDetailView(instance: item) {
                                     Task { await vm.load(refresh: true) }
                                 }
                             } label: {
-                                LeaveInstanceCard(instance: item)
+                                PreviewRow(
+                                    title: item.name.isEmpty ? "未命名流程" : item.name,
+                                    subtitle: item.startTimeShow.isEmpty ? "时间未知" : item.startTimeShow,
+                                    icon: "doc.text"
+                                ) {
+                                    StatusText(title: item.statusText, icon: item.statusSymbol, color: item.statusColor)
+                                }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
+                } header: {
+                    Text("请假记录 · \(requests.count) 条")
+                } footer: {
+                    Text(listFooter)
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 24)
             }
-            .background(LiquidGlassBackground())
+            .listStyle(.insetGrouped)
             .refreshable {
                 await vm.load(refresh: true)
             }
-            .navigationTitle("请假审批控制台")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("请假记录")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         Task { await vm.load(refresh: true) }
                     } label: {
                         if vm.loading {
-                            ProgressView().scaleEffect(0.7)
+                            ProgressView()
                         } else {
                             Image(systemName: "arrow.clockwise")
                         }
@@ -79,70 +94,39 @@ struct LeaveConsoleView: View {
         }
     }
 
-    private var subtitleText: String {
-        if let fetchedAt = vm.fetchedAt {
-            return "\(vm.items.count) 条 · 更新于 \(MayConfig.timeString(fetchedAt))"
+    private var filterPicker: some View {
+        Picker("记录范围", selection: $filter) {
+            ForEach(LeaveFilter.allCases) { Text($0.title).tag($0) }
         }
-        return "\(vm.items.count) 条"
     }
 
-    private var introCard: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("默认只读，验证需二次确认", systemImage: "lock.shield.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.mayPrimary)
-                Text("流程列表、审批节点与表单详情只读展示。「尝试审批验证」会真实推进审批流程（completeTask），仅在确认弹窗后执行，且只对「审批中」流程可用。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+    private var listFooter: String {
+        var parts = ["仅供查看；默认只读，审批验证需在详情页二次确认"]
+        if let fetchedAt = vm.fetchedAt {
+            parts.append("更新于 \(MayConfig.timeString(fetchedAt))")
         }
+        return parts.joined(separator: " · ")
     }
 }
 
-struct LeaveInstanceCard: View {
-    let instance: LeaveInstance
+private enum LeaveFilter: String, CaseIterable, Identifiable {
+    case all, active, closed
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(instance.name.isEmpty ? "未命名流程" : instance.name)
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 4)
-                StatusBadge(text: instance.statusText, color: instance.statusColor)
-            }
+    var id: Self { self }
 
-            Text(instance.processInstanceId)
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-
-            HStack(spacing: 10) {
-                Label(instance.startTimeShow.isEmpty ? "时间未知" : instance.startTimeShow, systemImage: "clock")
-                if let result = instance.result {
-                    Text("result=\(result)")
-                }
-                if let reportStatus = instance.reportStatus, !reportStatus.isEmpty {
-                    Text("report=\(reportStatus)")
-                }
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                Text("查看节点时间线、审批人与表单")
-                    .font(.caption2)
-                    .foregroundStyle(Color.mayPrimary)
-            }
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .active: return "进行中"
+        case .closed: return "已结束"
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.mayCard)
-        )
+    }
+
+    func includes(_ status: Int) -> Bool {
+        switch self {
+        case .all: return true
+        case .active: return status == 1
+        case .closed: return status != 1
+        }
     }
 }

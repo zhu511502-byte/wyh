@@ -92,7 +92,7 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ SM2Crypto.swift                  # Swift 调用 C 的 SM2 加密封装
 │  │  ├─ KeychainStore.swift              # 可选记住密码（Keychain 通用密码项）
 │  │  ├─ TokenStore.swift                 # 当前 token + 多账号管理（UserDefaults + Keychain）
-│  │  ├─ AppSettings.swift                # 显示完整 PII、候选窗口毫秒
+│  │  ├─ AppSettings.swift                # 显示完整 PII、候选窗口毫秒、外观偏好
 │  │  ├─ MemoryCache.swift                # 进程内 TTL 缓存（按 token 哈希隔离）
 │  │  ├─ AuditLog.swift                   # 脱敏操作日志（Documents/audit_log.json）
 │  │  ├─ ExportService.swift              # 29 列学生 TSV、7 列教职工 TSV（UTF-8 BOM）
@@ -103,17 +103,16 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ EmployeeViewModel.swift          # 教职工查询、搜索、分页、导出
 │  │  └─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 20 候选探测
 │  ├─ Views/
-│  │  ├─ RootView.swift                   # 四个 Tab：学生 / 教职工 / 请假 / 日志与设置
-│  │  ├─ LiquidGlass.swift                # 液态玻璃背景、卡片表面、按钮样式
-│  │  ├─ StudentQueryView.swift           # 日期、班级、状态、搜索、统计卡、分页
-│  │  ├─ StudentDetailView.swift          # 基础信息、课程考勤、归寝、照片预览
-│  │  ├─ EmployeeView.swift               # 教职工列表、详情、复制、导出
-│  │  ├─ LeaveConsoleView.swift           # 我发起的流程列表
-│  │  ├─ LeaveDetailView.swift            # 节点时间线、表单、审批验证与进度
-│  │  ├─ LogsSettingsView.swift           # 健康检查、脱敏开关、候选窗口、日志
-│  │  ├─ LoginView.swift                  # 小程序账号登录（SM2 加密密码）
-│  │  ├─ TokenSheet.swift                 # 账号管理 + 手动 Token 弹窗
-│  │  └─ Components.swift                 # 通用玻璃卡片/Badge/分页/分享面板等
+│  │  ├─ RootView.swift                   # 四个 Tab：学生 / 教职工 / 请假 / 设置
+│  │  ├─ StudentQueryView.swift           # insetGrouped：日期/班级/状态筛选、考勤概览、名单、分页
+│  │  ├─ StudentDetailView.swift          # 考勤信息、节次统计、课程考勤、归寝、照片预览
+│  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出
+│  │  ├─ LeaveConsoleView.swift           # 分段筛选 + 我发起的流程列表
+│  │  ├─ LeaveDetailView.swift            # 流程信息、审批节点、表单、审批验证与进度
+│  │  ├─ LogsSettingsView.swift           # 外观、账号、健康检查、脱敏开关、候选窗口、日志
+│  │  ├─ LoginView.swift                  # 小程序账号登录（SM2 加密密码，原生 Form）
+│  │  ├─ TokenSheet.swift                 # 账号管理 + 手动 Token 弹窗（原生 List）
+│  │  └─ Components.swift                 # PreviewRow / StatusText / PlaceholderRow / MetricCell / 分页 / 分享面板
 │  └─ Assets.xcassets/                    # AppIcon（18 个尺寸）与 AccentColor
 ├─ scripts/
 │  ├─ build_ipa.sh                        # 已签名 IPA 一键构建
@@ -236,14 +235,17 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 - **账号存储**：账号列表与 token/用户资料保存于 `UserDefaults("mayAccounts" / "mayActiveAccountId" / "mayToken")`；勾选「记住密码」时密码写入 Keychain（service `com.may.studentquery.accounts`，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），日志与导出文件不含密码。
 - **账号管理入口**：学生页右上角钥匙按钮；设置页「账号管理与登录」。支持切换账号（token 变化后各 Tab 自动重新加载）、重新登录当前账号（预填账号与已保存密码）、删除账号（同步删 Keychain 密码）、手动 Token 模式。
 
-### 4.7 液态玻璃（Liquid Glass）
+### 4.7 原生简洁 UI（对照 MayQueryPreview）
 
-- `LiquidGlass.swift` 提供：
-  - `LiquidGlassBackground`：系统分组背景 + 三个缓慢漂移的蓝/青/紫光斑（10s 往复动画）；
-  - `.glassSurface(cornerRadius:tint:shadow:)`：卡片/统计卡/分页条/输入框表面；
-  - `GlassPrimaryButtonStyle`、`GlassIconButtonStyle`、`GlassPillButtonStyle`：主按钮、圆形图标按钮、胶囊按钮。
-- **原生 Liquid Glass**：当使用 Xcode 26（Swift 编译器 ≥ 6.2）且运行在 iOS 26+ 时，自动走系统 `.glassEffect(.regular[.tint()].interactive(), in: RoundedRectangle(...))`；Xcode 16.4 / iOS 16–25 使用 `.ultraThinMaterial` + 高光渐变描边 + 柔和阴影的等效视觉。
-- 已应用页面：学生查询、学生详情、教职工、请假列表/详情、登录、账号管理；TabBar 使用 `.toolbarBackground(.ultraThinMaterial, for: .tabBar)`。
+- 设计参照 `../MayQueryPreview/`（离线 SwiftUI 样稿），照搬其原生 iOS 视觉：
+  - 四个 Tab：学生 / 教职工 / 请假 / 设置，图标 `graduationcap` / `person.2` / `calendar` / `gearshape`，主色 `.indigo`（AccentColor 同步为 `#5856D6`）；
+  - 主页面统一 `List` + `.listStyle(.insetGrouped)`，大标题导航、`.searchable` 原生搜索栏、`.scrollDismissesKeyboard(.interactively)`；
+  - 学生页：`Section("筛选")` 内 DatePicker + 班级菜单 Picker + 状态菜单 Picker；`Section("考勤概览")` 四个 `MetricCell`（正常/迟到/请假/缺卡节次）+ footer（筛选人数、迟到合计、更新时间）；学生名单用 `PreviewRow` + `StatusText`，底部 `PaginationRow`；
+  - 教职工页：名录 `PreviewRow`（姓名 + 脱敏证件/手机号），详情页 `List` 内 `CopyValueRow` 可复制字段；
+  - 请假页：`Segmented Picker` 筛选（全部/进行中/已结束，辅助功能大字号自动转菜单），`PreviewRow` 列表；详情页分区展示流程信息、节点、表单、审批验证；
+  - 设置页：`Form`，首项「外观」（跟随系统 / 浅色 / 深色，`AppSettings.appearance` 持久化，根视图 `.preferredColorScheme` 生效）；
+  - 登录页 `Form`、账号管理 `List`，沿用 `.borderedProminent` 主按钮与 `.swipeActions` 左滑删除。
+- 组件集中在 `Components.swift`：`PreviewRow`、`StatusText`、`PlaceholderRow`、`MetricCell`、`PaginationRow`、`CopyValueRow`、`ErrorBanner`、`LoadingRow`、`ShareSheet`。
 
 ---
 
@@ -251,11 +253,11 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 
 | 用例 | 在 iOS 上如何验证 | 预期 |
 |---|---|---|
-| TC-01 健康检查 | 日志与设置 → 接口连通性检查 | 显示“接口连通，token 有效” |
+| TC-01 健康检查 | 设置 → 接口连通性检查 | 显示“接口连通，token 有效” |
 | TC-01a 账号登录 | 右上角钥匙 → 登录小程序账号，输入账号密码 | 密码经 SM2 加密后登录成功；显示姓名/角色/班级；token 自动生效，各页自动刷新 |
 | TC-01b 账号管理 | 登录第二个账号 → 账号管理里切换、重新登录、删除 | 当前账号高亮；切换后 token 与数据随之变化；删除当前账号自动切到下一个或清空；Keychain 密码同步清除 |
 | TC-01c 记住密码 | 勾选记住密码登录 → 退出后重新打开登录页 | 账号与密码自动预填（来自 Keychain）；取消勾选后再次登录会删除已存密码 |
-| TC-01d 液态玻璃 | 浏览学生/教职工/请假/登录/账号管理页 | 卡片与按钮为半透明玻璃质感、背景光斑缓慢流动；iOS 26 真机走原生 glassEffect |
+| TC-01d 界面风格 | 浏览学生/教职工/请假/设置/登录/账号管理页，并切换 设置 → 外观 | 四 Tab 原生 insetGrouped 列表、indigo 主色、预览稿同款行/状态/概览/空态；外观切换立即生效并在重启后保留 |
 | TC-02 学生列表 | 学生页选 2026-12-21，刷新 | 共 3,572 条，18 页并发拉取；统计卡：正常/迟到/请假/缺卡节次合计与迟到分钟正确 |
 | TC-03 筛选 | 搜索“张”、班级“预科2班”、状态“缺卡” | 列表、人数、统计卡同步变化；翻页重置到第 1 页 |
 | TC-04 学生详情 | 点击任一学生 | 名片区、汇总卡、课程考勤、归寝记录加载完成 |

@@ -25,17 +25,14 @@ struct LeaveDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                headerCard
-                nodeSection
-                formSection
-                approveSection
-            }
-            .padding(12)
+        List {
+            infoSection
+            nodeSection
+            formSection
+            approveSection
         }
-        .background(LiquidGlassBackground())
-        .navigationTitle("请假流程详情")
+        .listStyle(.insetGrouped)
+        .navigationTitle(instance.name.isEmpty ? "请假流程详情" : instance.name)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadAll()
@@ -79,41 +76,44 @@ struct LeaveDetailView: View {
         await vm.loadForm(token: token)
     }
 
-    private var headerCard: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(instance.name.isEmpty ? "未命名流程" : instance.name)
-                        .font(.headline)
-                    Spacer(minLength: 4)
-                    StatusBadge(text: instance.statusText, color: instance.statusColor)
-                }
-                InfoRow(label: "processInstanceId", value: instance.processInstanceId, monospaced: true)
-                InfoRow(label: "flowId", value: instance.flowId, monospaced: true)
-                InfoRow(label: "提交时间", value: instance.startTimeShow)
-                InfoRow(label: "结束时间", value: instance.endTime ?? "—")
-                InfoRow(label: "result", value: instance.result.map { String($0) } ?? "—")
-                if let processType = instance.processType, !processType.isEmpty {
-                    InfoRow(label: "processType", value: processType, monospaced: true)
-                }
-                if let reportStatus = instance.reportStatus, !reportStatus.isEmpty {
-                    InfoRow(label: "reportStatus", value: reportStatus)
-                }
-                if let taskAssignShow = instance.taskAssignShow, !taskAssignShow.isEmpty {
-                    InfoRow(label: "当前办理", value: taskAssignShow)
-                }
+    // MARK: - 流程信息
+
+    private var infoSection: some View {
+        Section("流程信息") {
+            LabeledContent("状态") {
+                StatusText(title: instance.statusText, icon: instance.statusSymbol, color: instance.statusColor)
+            }
+            CopyValueRow(
+                label: "processInstanceId",
+                value: instance.processInstanceId,
+                displayValue: instance.processInstanceId,
+                monospaced: true
+            )
+            CopyValueRow(label: "flowId", value: instance.flowId, displayValue: instance.flowId, monospaced: true)
+            LabeledContent("提交时间", value: instance.startTimeShow.isEmpty ? "—" : instance.startTimeShow)
+            if let endTime = instance.endTime, !endTime.isEmpty {
+                LabeledContent("结束时间", value: endTime)
+            }
+            if let result = instance.result {
+                LabeledContent("result", value: "\(result)")
+            }
+            if let processType = instance.processType, !processType.isEmpty {
+                LabeledContent("processType", value: processType)
+            }
+            if let reportStatus = instance.reportStatus, !reportStatus.isEmpty {
+                LabeledContent("reportStatus", value: reportStatus)
+            }
+            if let taskAssignShow = instance.taskAssignShow, !taskAssignShow.isEmpty {
+                LabeledContent("当前办理", value: taskAssignShow)
             }
         }
     }
 
-    private var nodeSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(
-                title: "审批节点",
-                subtitle: vm.loadingNodes ? "加载中…" : "\(vm.nodes.count) 个节点",
-                icon: "point.3.connected.trianglepath.dotted"
-            )
+    // MARK: - 审批节点
 
+    @ViewBuilder
+    private var nodeSection: some View {
+        Section {
             if let nodeError = vm.nodeError {
                 ErrorBanner(message: nodeError, onRetry: {
                     Task { await vm.loadNodes(token: token) }
@@ -121,15 +121,15 @@ struct LeaveDetailView: View {
             }
 
             if vm.loadingNodes && vm.nodes.isEmpty {
-                LoadingRow(text: "加载审批节点（formatStartNodeShow）…")
+                LoadingRow(text: "加载审批节点…")
             }
 
             if vm.nodes.isEmpty && !vm.loadingNodes && vm.nodeError == nil {
-                EmptyStateView(title: "暂无节点数据", subtitle: "formatStartNodeShow 返回为空", icon: "point.3.filled.connected.trianglepath.dotted")
+                PlaceholderRow(title: "暂无节点数据", message: "formatStartNodeShow 返回为空。", icon: "point.3.connected.trianglepath.dotted")
             }
 
             ForEach(vm.nodes) { node in
-                LeaveNodeCard(node: node)
+                LeaveNodeRow(node: node)
             }
 
             Button {
@@ -137,19 +137,17 @@ struct LeaveDetailView: View {
             } label: {
                 Label("刷新节点", systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.bordered)
             .disabled(vm.loadingNodes)
+        } header: {
+            Text("审批节点\(vm.nodes.isEmpty ? "" : " · \(vm.nodes.count) 个")")
         }
     }
 
-    private var formSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(
-                title: "请假表单",
-                subtitle: vm.formDetail == nil ? nil : "getFormDetail",
-                icon: "doc.text.fill"
-            )
+    // MARK: - 请假表单
 
+    @ViewBuilder
+    private var formSection: some View {
+        Section {
             if let formError = vm.formError {
                 ErrorBanner(message: formError, onRetry: {
                     Task { await vm.loadForm(token: token) }
@@ -157,35 +155,16 @@ struct LeaveDetailView: View {
             }
 
             if vm.loadingForm && vm.formDetail == nil {
-                LoadingRow(text: "加载表单详情（getFormDetail）…")
+                LoadingRow(text: "加载表单详情…")
             }
 
             if let formDetail = vm.formDetail {
-                formDetailView(formDetail)
-            } else if !vm.loadingForm && vm.formError == nil {
-                Button {
-                    Task { await vm.loadForm(token: token) }
-                } label: {
-                    Label("加载表单详情", systemImage: "doc.text.magnifyingglass")
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func formDetailView(_ detail: JSONValue) -> some View {
-        let rows = detail.flattened()
-        if rows.isEmpty {
-            CardView {
-                Text(detail.prettyPrinted.isEmpty ? "（空）" : detail.prettyPrinted)
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        } else {
-            CardView {
-                VStack(alignment: .leading, spacing: 8) {
+                let rows = formDetail.flattened()
+                if rows.isEmpty {
+                    Text(formDetail.prettyPrinted.isEmpty ? "（空）" : formDetail.prettyPrinted)
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                } else {
                     ForEach(rows.indices, id: \.self) { index in
                         let row = rows[index]
                         VStack(alignment: .leading, spacing: 2) {
@@ -197,62 +176,71 @@ struct LeaveDetailView: View {
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .padding(.vertical, 2)
                     }
                 }
+            } else if !vm.loadingForm && vm.formError == nil {
+                Button {
+                    Task { await vm.loadForm(token: token) }
+                } label: {
+                    Label("加载表单详情", systemImage: "doc.text.magnifyingglass")
+                }
             }
+        } header: {
+            Text("请假表单")
         }
     }
 
+    // MARK: - 审批验证
+
+    @ViewBuilder
     private var approveSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(title: "审批验证", subtitle: "FR-12", icon: "checkmark.shield.fill")
-            CardView {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("该操作会真实推进审批流程", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.orange)
+        Section {
+            Label("该操作会真实推进审批流程", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.orange)
 
-                    Text("由 processInstanceId 解析 UUIDv1（时间戳 / node / clockSeq），生成候选 taskId 并并发 20 探测 completeTask(approveResult=true)。仅对「审批中」流程可用，执行前需二次确认。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            Text("由 processInstanceId 解析 UUIDv1（时间戳 / node / clockSeq），生成候选 taskId 并并发 20 探测 completeTask(approveResult=true)。仅对「审批中」流程可用，执行前需二次确认。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
-                    InfoRow(label: "当前节点", value: vm.activeNode?.name ?? "—")
-                    InfoRow(label: "审批人", value: vm.approverSummary)
-                    InfoRow(label: "候选窗口", value: "\(settings.candidateWindowMs) ms（约 \(candidateUpperBound) 个候选）")
+            LabeledContent("当前节点", value: vm.activeNode?.name ?? "—")
+            LabeledContent("审批人", value: vm.approverSummary)
+            LabeledContent("候选窗口", value: "\(settings.candidateWindowMs) ms（约 \(candidateUpperBound) 个候选）")
 
-                    if instance.status != 1 {
-                        Text("当前状态为「\(instance.statusText)」，不需要/不能审批验证。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if vm.isProbing {
-                        probingView
-                    } else {
-                        Button {
-                            showConfirm = true
-                        } label: {
-                            Label("尝试审批验证", systemImage: "play.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.orange)
-                        .disabled(instance.status != 1 || !tokenStore.hasToken)
-                    }
-
-                    if let result = vm.probeResult {
-                        probeResultView(result)
-                    }
-
-                    if vm.verifying {
-                        LoadingRow(text: "正在重新查询流程状态并刷新节点…")
-                    }
-
-                    if let verified = vm.verifiedStatus {
-                        verifiedView(verified)
-                    }
-                }
+            if instance.status != 1 {
+                Text("当前状态为「\(instance.statusText)」，该流程无需审批验证。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
+
+            if vm.isProbing {
+                probingView
+            } else {
+                Button {
+                    showConfirm = true
+                } label: {
+                    Label("尝试审批验证", systemImage: "play.circle.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+                .disabled(instance.status != 1 || !tokenStore.hasToken)
+            }
+
+            if let result = vm.probeResult {
+                probeResultView(result)
+            }
+
+            if vm.verifying {
+                LoadingRow(text: "正在重新查询流程状态并刷新节点…")
+            }
+
+            if let verified = vm.verifiedStatus {
+                verifiedView(verified)
+            }
+        } header: {
+            Text("审批验证")
         }
     }
 
@@ -276,6 +264,7 @@ struct LeaveDetailView: View {
                 .buttonStyle(.bordered)
             }
         }
+        .padding(.vertical, 2)
     }
 
     private func probeResultView(_ result: ProbeResult) -> some View {
@@ -313,10 +302,10 @@ struct LeaveDetailView: View {
             .font(.footnote.weight(.semibold))
             .foregroundStyle(passed ? .green : .orange)
 
-            InfoRow(label: "status", value: "\(verified.status)（\(verified.statusText)）")
-            InfoRow(label: "result", value: verified.result.map { String($0) } ?? "—")
+            LabeledContent("status", value: "\(verified.status)（\(verified.statusText)）")
+            LabeledContent("result", value: verified.result.map { String($0) } ?? "—")
             if let endTime = verified.endTime, !endTime.isEmpty {
-                InfoRow(label: "endTime", value: endTime)
+                LabeledContent("endTime", value: endTime)
             }
         }
         .padding(10)
@@ -325,71 +314,70 @@ struct LeaveDetailView: View {
     }
 }
 
-struct LeaveNodeCard: View {
+struct LeaveNodeRow: View {
     let node: LeaveNode
 
     var body: some View {
-        CardView {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "circle.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(node.statusColor)
-                    Text(node.name.isEmpty ? "未命名节点" : node.name)
-                        .font(.subheadline.weight(.semibold))
-                    Spacer(minLength: 4)
-                    StatusBadge(text: node.statusText, color: node.statusColor)
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(node.name.isEmpty ? "未命名节点" : node.name)
+                    .font(.body.weight(.medium))
+                Spacer(minLength: 4)
+                StatusText(title: node.statusText, icon: node.statusSymbol, color: node.statusColor)
+            }
 
-                if !node.placeholder.isEmpty {
-                    Text("说明：\(node.placeholder)")
+            if !node.placeholder.isEmpty {
+                Text(node.placeholder)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(node.approvers) { approver in
+                HStack(spacing: 6) {
+                    Image(systemName: "person.crop.circle")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                }
-
-                if !node.approvers.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(node.approvers) { approver in
-                            HStack(spacing: 6) {
-                                Image(systemName: "person.crop.circle")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(approver.name.isEmpty ? "未知审批人" : approver.name)
-                                    .font(.footnote)
-                                Text(approver.statusText)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(approver.status == 4 ? .green : (approver.status == 3 ? .red : .orange))
-                                Spacer()
-                                if !approver.showTimeStr.isEmpty {
-                                    Text(approver.showTimeStr)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                if let operType = approver.operType, !operType.isEmpty {
-                                    Text(operType)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                    Text(approver.name.isEmpty ? "未知审批人" : approver.name)
+                        .font(.footnote)
+                    Text(approver.statusText)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(approverColor(approver.status))
+                    Spacer(minLength: 4)
+                    if !approver.showTimeStr.isEmpty {
+                        Text(approver.showTimeStr)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
-                }
-
-                if !node.comments.isEmpty {
-                    Divider()
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(node.comments) { comment in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(commentHeader(comment))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                Text(comment.desc.isEmpty ? "（无内容）" : comment.desc)
-                                    .font(.footnote)
-                            }
-                        }
+                    if let operType = approver.operType, !operType.isEmpty {
+                        Text(operType)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
+
+            if !node.comments.isEmpty {
+                Divider()
+                ForEach(node.comments) { comment in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(commentHeader(comment))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(comment.desc.isEmpty ? "（无内容）" : comment.desc)
+                            .font(.footnote)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func approverColor(_ status: Int) -> Color {
+        switch status {
+        case 4: return .green
+        case 3: return .red
+        case 2: return .green
+        default: return .orange
         }
     }
 
