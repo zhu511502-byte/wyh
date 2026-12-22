@@ -116,7 +116,7 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ DataCenterView.swift             # 数据中心入口：WX-09 / WX-10 / 11.8 补充数据导航
 │  │  ├─ CommuteRecordView.swift          # WX-09 打卡识别记录：日期/类型/姓名或证件号筛选、服务端分页、抓拍照片
 │  │  ├─ InspectionReportViews.swift      # WX-10 巡课记录 / 检查报告：列表、详情 Sheet、照片全屏预览
-│  │  ├─ MoreDataView.swift               # 11.8 补充数据子页：流程定义、操行分、公司配置、模板、班级、通知招聘、月度分布
+│  │  ├─ MoreDataView.swift               # 11.8 补充数据子页：流程定义、操行分、公司配置、模板、班级、班级考勤统计、通知招聘、月度分布
 │  │  ├─ DataCenterComponents.swift       # 数据中心通用组件：白卡、ServerPager、DataPhotoRow、MetadataListView
 │  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出（原生 List）
 │  │  ├─ LeaveConsoleView.swift           # 分段筛选 + 我发起的流程列表
@@ -172,7 +172,7 @@ node scripts/gen_xcodeproj.js
 | FR-15 设置 | 版本、Bundle ID、服务地址、Token 来源、接口检查、清缓存、清日志、导出目录说明 |
 | FR-16 数据中心 · WX-09 打卡记录 | 「数据」Tab → 打卡识别记录：`commuteRecord/myRecordPage`，日期选择 + 7 种打卡类型 + 姓名 / 18 位身份证号筛选；服务端分页每页 100 条；卡片显示姓名、类型徽标、时间、脱敏证件号、设备/通道与 58×58 抓拍缩略图（点击全屏）；输入教职工姓名或身份证号可查教师打卡；字段解析兼容 `url`、`certNo`、`personName`、`type`、`deviceName`、`channelName` |
 | FR-17 数据中心 · WX-10 巡课与检查报告 | 「数据」Tab → 巡课记录：`classInspection/getAllSubmit`（每页 20 条）展示课程/班级/节次、教师/巡课人、应到/实到/请假/缺勤/睡觉、出勤率、7 项课堂评分、巡课照片；「检查报告」：`report/getAllCheckReport`（每页 20 条）展示类型/状态、位置、问题、意见、责任人、现场照片与整改照片；两者均可点击「查看详情」经 `classInspection/detail` / `report/getCheckReportById` 拉取完整详情并全屏查看照片 |
-| FR-18 数据中心 · 11.8 / 11.10 补充数据 | 流程定义（`getProcessGroups` + `getProcessByGroup`，学生组 3 + 员工组 9）、学期与本人操行分（`getTermOptions` / `termScore` / `termDeduct`，只读）、操行分规则（`studentBehaviorRule/list` 52 条）、检查报告类型（`type/list`）、公司/客户配置（`companyConfig/page` 全量分页）、订阅消息模板（`templateList` + `countList` 合并剩余次数）、班级/教学班清单（`class/getAllClass` 107 + `classPageSelector` 127）、通知与附件（HTML 清理 + OSS 附件链接）、招聘记录（`student/client/recruit/list`）、打卡月度分布（近 5 个月 + 全时段 total）；操行分修改按文档 11.9 / 12 保持搁置，无写入入口 |
+| FR-18 数据中心 · 11.8 / 11.10 补充数据 | 流程定义（`getProcessGroups` + `getProcessByGroup`，学生组 3 + 员工组 9）、学期与本人操行分（`getTermOptions` / `termScore` / `termDeduct`，只读）、操行分规则（`studentBehaviorRule/list` 52 条）、检查报告类型（`type/list`）、公司/客户配置（`companyConfig/page` 全量分页）、订阅消息模板（`templateList` + `countList` 合并剩余次数）、班级/教学班清单（`class/getAllClass` 107 + `classPageSelector` 127）、班级考勤统计（`getClassStats?className=` / `getTeachingClassStats?teachingClassId=`：应到人数、请假人数、院系、年级）、通知与附件（HTML 清理 + OSS 附件链接）、招聘记录（`student/client/recruit/list`）、打卡月度分布（近 5 个月 + 全时段 total）；操行分修改按文档 11.9 / 12 保持搁置，无写入入口 |
 
 视觉：学生页保留液态玻璃光斑背景，卡片（筛选栏、统计卡、学生行卡、分页条、详情卡片）统一改为**白底**（`whiteCard`：白色圆角 + 细描边 + 轻阴影，卡片内容固定浅色语义，深色模式下同样可读），主色 `#1D4ED8`；数据中心使用白底卡片 + 服务端分页；其余页原生简洁风格主色 `.indigo`；底栏为系统原生 TabView（五 Tab：学生 / 教职工 / 请假 / 数据 / 设置；iOS 27 上为官方 Liquid Glass 悬浮底栏），适配 iPhone / iPad 竖横屏。
 
@@ -290,8 +290,8 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 - **11.8 / 11.10 补充数据**（`MoreDataView`）：
   - 流程定义：`process/getProcessGroups` + `process/getProcessByGroup?groupId=&tenantId=wyh_jsxy`，按分组展示名称、`flowId`、`uniqueId`、`processType`（学生组 3 个流程、员工组 9 个流程）。
   - 学期与本人操行分：`studentBehavior/getTermOptions` → `termScore?term=` + `termDeduct?term=`，展示当前学期、本人操行分、扣分明细数量与学籍信息；操行分规则 `studentBehaviorRule/list`（52 条，加分/扣分、分值、描述、启用状态）。
-  - 检查报告类型 `type/list`；公司/客户配置 `companyConfig/page`（自动翻页全量）；订阅消息模板 `wxMaSubscribe/templateList` + `wxMaSubscribe/countList`（按 `templateId` 合并 `remainCount`）；班级清单 `class/getAllClass`（行政班 107）与 `coursePatrol/classPageSelector`（教学班 127，复用 `fetchClasses` 缓存）；通知 `notice/getNoticeList`（正文去 HTML、附件链接）与招聘 `student/client/recruit/list`（岗位、单位、薪资、人数、联系方式、要求、附件）；打卡月度分布（近 5 个月 + 全时段，调用 `commuteRecord/myRecordPage` 读取 `total`）。
-  - **只读与搁置**：操行分修改 `studentBehaviorChange/apply` 及一切写入接口按文档 11.9 / 12 保持搁置，App 中不提供入口，代码未接入任何新增写接口。
+  - 检查报告类型 `type/list`；公司/客户配置 `companyConfig/page`（自动翻页全量）；订阅消息模板 `wxMaSubscribe/templateList` + `wxMaSubscribe/countList`（按 `templateId` 合并 `remainCount`）；班级清单 `class/getAllClass`（行政班 107）与 `coursePatrol/classPageSelector`（教学班 127，复用 `fetchClasses` 缓存）；班级考勤统计 `classInspection/getClassStats?className=` 与 `getTeachingClassStats?teachingClassId=`（展示 shouldAttend / leaveCount / deptName / grade）；通知 `notice/getNoticeList`（正文去 HTML、附件链接）与招聘 `student/client/recruit/list`（岗位、单位、薪资、人数、联系方式、要求、附件）；打卡月度分布（近 5 个月 + 全时段，调用 `commuteRecord/myRecordPage` 读取 `total`）。
+  - **只读与搁置**：操行分修改 `studentBehaviorChange/apply` 及一切写入接口按文档 11.9 / 12 保持搁置，App 中不提供入口，代码未接入任何新增写接口；`file/uploadPolicy`（OSS 直传凭据）与需要 `id` 且当前账号无数据的 `commuter/card` 未接入，11.10 的教师专属 `studentBehaviorChange/myPage` / `detail` 未接入。
 
 ### 4.9 为什么有时当天数据上午为空、中午前后才有？
 
@@ -331,7 +331,7 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-17 学生页白底卡片 | 学生页与任一学生详情；切换浅色/深色外观 | 筛选栏、统计卡、学生行卡、分页条、详情卡片均为白底；深色模式下卡片保持白底且文字为深色，可读；外层仍见液态玻璃光斑背景 |
 | TC-18 WX-09 打卡记录 | 数据 Tab → 打卡识别记录；默认日期查看、切换类型、按姓名/身份证搜索、翻页、点击缩略图 | 总数为当天接口 total（2026-12-22 约 1.3 万+）；每页 100 条，上一页/下一页可用；类型徽标中文正确；输入教师姓名或身份证号可查教师打卡；抓拍缩略图可全屏查看；`url` 为空显示“无抓拍照片” |
 | TC-19 WX-10 巡课 / 检查报告 | 数据 Tab → 巡课记录 / 检查报告；翻页、点击查看详情、点击照片 | 巡课列表显示课程/班级/出勤/评分/照片（total≈1764），详情 Sheet 经 `detail?id=` 返回完整字段；检查报告列表显示类型/状态/问题/照片（total≈96），详情 Sheet 经 `getCheckReportById?id=` 返回完整字段；照片全屏可看 |
-| TC-20 11.8 补充数据 | 数据 Tab → 流程定义、学期与操行分、操行分规则、报告类型、公司配置、订阅模板、班级清单、通知与招聘、打卡月度分布 | 流程定义 3 分组（学生组 3 流程 + 员工组 9 流程）；操行分规则 52 条；报告类型 4 条；公司配置 61 条；订阅模板 8 条（含剩余次数）；行政班 107 / 教学班 127；通知 2 条（员工通知附件可点）、招聘 1 条；月度分布显示近 5 个月与全时段 total；全部只读，无操行分写入入口 |
+| TC-20 11.8 补充数据 | 数据 Tab → 流程定义、学期与操行分、操行分规则、报告类型、公司配置、订阅模板、班级清单、通知与招聘、打卡月度分布 | 流程定义 3 分组（学生组 3 流程 + 员工组 9 流程）；操行分规则 52 条；报告类型 4 条；公司配置 61 条；订阅模板 8 条（含剩余次数）；行政班 107 / 教学班 127；班级考勤统计可按名称或教学班查询；通知 2 条（员工通知附件可点）、招聘 1 条；月度分布显示近 5 个月与全时段 total；全部只读，无操行分写入入口 |
 
 非功能：首屏 3,572 条 18 页并发 6（约 10s 内，4G）；缓存命中即时；审批探测 B 方案三层共 75,257 个候选（A 191 / B 13,370 / C 61,696），并发 16，命中即停（A 层命中一般 <1s）；数据中心列表服务端分页（打卡 100/页、巡课与检查报告 20/页），不整表拉取；打卡月度分布仅 6 次 `size=1` 统计请求。
 

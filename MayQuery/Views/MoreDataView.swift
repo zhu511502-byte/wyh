@@ -593,3 +593,93 @@ struct CommuteMonthlyView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+// MARK: - 11.8 班级考勤统计
+
+@MainActor
+struct ClassStatsView: View {
+    @StateObject private var vm = ClassStatsViewModel()
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 8) {
+                    TextField("行政班名称，如 预科2班", text: $vm.className)
+                        .textFieldStyle(.roundedBorder)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                        .onSubmit {
+                            Task { await vm.queryAdmin() }
+                        }
+                    Button("查询") {
+                        Task { await vm.queryAdmin() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(vm.adminLoading)
+                }
+                if vm.adminLoading {
+                    LoadingRow(text: "正在查询班级考勤统计…")
+                }
+                if let error = vm.adminError {
+                    ErrorBanner(message: error)
+                }
+                if let result = vm.adminResult {
+                    LabeledContent("应到人数", value: "\(result.shouldAttend)")
+                    LabeledContent("请假人数", value: "\(result.leaveCount)")
+                    LabeledContent("院系", value: result.deptName.isEmpty ? "—" : result.deptName)
+                    LabeledContent("年级", value: result.grade.isEmpty ? "—" : result.grade)
+                }
+            } header: {
+                Text("按行政班名称查询")
+            } footer: {
+                Text("接口 classInspection/getClassStats?className=，任意班级名称均可查询。")
+            }
+
+            Section {
+                if vm.loadingClasses {
+                    LoadingRow(text: "正在加载教学班清单…")
+                } else {
+                    Picker("教学班", selection: $vm.selectedClassId) {
+                        Text("请选择教学班").tag("")
+                        ForEach(vm.classes) { item in
+                            Text(item.dept.isEmpty ? item.name : "\(item.name) · \(item.dept)").tag(item.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    Button {
+                        Task { await vm.queryTeaching() }
+                    } label: {
+                        HStack {
+                            Label("查询教学班统计", systemImage: "chart.bar.fill")
+                            Spacer()
+                            if vm.teachingLoading {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(vm.teachingLoading || vm.selectedClassId.isEmpty)
+                }
+                if let error = vm.teachingError {
+                    ErrorBanner(message: error)
+                }
+                if let result = vm.teachingResult {
+                    LabeledContent("应到人数", value: "\(result.shouldAttend)")
+                    LabeledContent("请假人数", value: "\(result.leaveCount)")
+                    LabeledContent("院系", value: result.deptName.isEmpty ? "—" : result.deptName)
+                    LabeledContent("年级", value: result.grade.isEmpty ? "—" : result.grade)
+                }
+            } header: {
+                Text("按教学班查询")
+            } footer: {
+                Text("接口 classInspection/getTeachingClassStats?teachingClassId=；教学班清单来自 classPageSelector。")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("班级考勤统计")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await vm.loadClasses()
+        }
+    }
+}

@@ -608,6 +608,26 @@ extension RecruitItem {
     }
 }
 
+struct ClassStatsResult: Hashable, Sendable {
+    let shouldAttend: Int
+    let leaveCount: Int
+    let deptName: String
+    let grade: String
+}
+
+extension ClassStatsResult {
+    init?(json: JSONValue) {
+        guard let d = json.objectValue else { return nil }
+        guard d["shouldAttend"] != nil || d["leaveCount"] != nil || !d.str("deptName").isEmpty || !d.str("grade").isEmpty else { return nil }
+        self.init(
+            shouldAttend: d.int("shouldAttend"),
+            leaveCount: d.int("leaveCount"),
+            deptName: d.str("deptName"),
+            grade: d.str("grade")
+        )
+    }
+}
+
 struct CommuteMonthlyStat: Identifiable, Hashable, Sendable {
     let label: String
     let total: Int

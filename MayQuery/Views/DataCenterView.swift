@@ -129,6 +129,17 @@ struct DataCenterView: View {
                         }
                     }
                     NavigationLink {
+                        ClassStatsView()
+                    } label: {
+                        PreviewRow(
+                            title: "班级考勤统计",
+                            subtitle: "按行政班名称或教学班查询应到人数、请假人数、院系与年级",
+                            icon: "chart.bar.fill"
+                        ) {
+                            StatusText(title: "11.8", icon: "doc.text", color: .indigo)
+                        }
+                    }
+                    NavigationLink {
                         ClassListsView()
                     } label: {
                         PreviewRow(

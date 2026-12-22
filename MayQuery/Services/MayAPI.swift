@@ -665,6 +665,28 @@ actor MayAPI {
         return array.compactMap { RecruitItem(json: $0) }
     }
 
+    /// 班级考勤统计：按行政班名称查询。
+    func fetchClassStats(className: String, token: String) async throws -> ClassStatsResult? {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/classInspection/getClassStats",
+            query: ["className": className],
+            token: token
+        )
+        return ClassStatsResult(json: data)
+    }
+
+    /// 班级考勤统计：按教学班 ID 查询。
+    func fetchTeachingClassStats(teachingClassId: String, token: String) async throws -> ClassStatsResult? {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/classInspection/getTeachingClassStats",
+            query: ["teachingClassId": teachingClassId],
+            token: token
+        )
+        return ClassStatsResult(json: data)
+    }
+
     // MARK: - 教职工
 
     func fetchEmployees(token: String, refresh: Bool = false) async throws -> EmployeeFetchResult {

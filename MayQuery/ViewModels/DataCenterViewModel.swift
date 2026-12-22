@@ -165,6 +165,92 @@ final class ServerPagedViewModel<Item>: ObservableObject {
     }
 }
 
+/// 11.8 班级考勤统计：按行政班名称 / 教学班 ID 查询。
+@MainActor
+final class ClassStatsViewModel: ObservableObject {
+    @Published var className: String = ""
+    @Published var adminResult: ClassStatsResult?
+    @Published var adminLoading = false
+    @Published var adminError: String?
+
+    @Published var classes: [ClassInfo] = []
+    @Published var selectedClassId: String = ""
+    @Published var teachingResult: ClassStatsResult?
+    @Published var teachingLoading = false
+    @Published var teachingError: String?
+    @Published var loadingClasses = false
+
+    func queryAdmin() async {
+        let trimmed = className.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            adminResult = nil
+            adminError = "请输入行政班名称（如 预科2班）"
+            return
+        }
+        let token = TokenStore.shared.effectiveToken
+        guard !token.isEmpty else {
+            adminError = "请先设置 token-MAY_ATTENDANCE"
+            return
+        }
+        adminLoading = true
+        adminError = nil
+        do {
+            adminResult = try await MayAPI.shared.fetchClassStats(className: trimmed, token: token)
+            if adminResult == nil { adminError = "接口返回空结果" }
+            adminLoading = false
+        } catch let error as APIError {
+            adminResult = nil
+            adminError = error.errorDescription ?? "查询失败"
+            adminLoading = false
+        } catch {
+            adminResult = nil
+            adminError = error.localizedDescription
+            adminLoading = false
+        }
+    }
+
+    func loadClasses() async {
+        guard classes.isEmpty, !loadingClasses else { return }
+        let token = TokenStore.shared.effectiveToken
+        guard !token.isEmpty else { return }
+        loadingClasses = true
+        do {
+            classes = try await MayAPI.shared.fetchClasses(token: token, refresh: false)
+            loadingClasses = false
+        } catch {
+            loadingClasses = false
+        }
+    }
+
+    func queryTeaching() async {
+        guard !selectedClassId.isEmpty else {
+            teachingResult = nil
+            teachingError = "请先选择教学班"
+            return
+        }
+        let token = TokenStore.shared.effectiveToken
+        guard !token.isEmpty else {
+            teachingError = "请先设置 token-MAY_ATTENDANCE"
+            return
+        }
+        teachingLoading = true
+        teachingError = nil
+        do {
+            teachingResult = try await MayAPI.shared.fetchTeachingClassStats(teachingClassId: selectedClassId, token: token)
+            if teachingResult == nil { teachingError = "接口返回空结果" }
+            teachingLoading = false
+        } catch let error as APIError {
+            teachingResult = nil
+            teachingError = error.errorDescription ?? "查询失败"
+            teachingLoading = false
+        } catch {
+            teachingResult = nil
+            teachingError = error.localizedDescription
+            teachingLoading = false
+        }
+    }
+}
+
 /// 通用一次性加载列表（元数据类页面）。
 @MainActor
 final class LoadableViewModel<Item>: ObservableObject {
