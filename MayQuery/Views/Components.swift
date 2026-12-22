@@ -5,7 +5,8 @@ import UIKit
 extension Color {
     static let mayPrimary = Color(red: 29.0 / 255.0, green: 78.0 / 255.0, blue: 216.0 / 255.0)
     static let mayBackground = Color(UIColor.systemGroupedBackground)
-    static let mayCard = Color(UIColor.secondarySystemGroupedBackground)
+    /// 学生页卡片统一白底（深色模式下也保持白底，卡片内容由 whiteCard 强制浅色语义保证可读）。
+    static let mayCard = Color.white
 }
 
 enum DayStatusColor {

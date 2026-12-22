@@ -1,6 +1,8 @@
 # 五月花查询台 · iOS 版（可生成 IPA）
 
-依据 `../智慧五月花-漏洞详细报告与软件化开发规格.md`（v1.0）实现的 iOS 原生应用（SwiftUI），提供 **Xcode 工程 + 一键生成 IPA 脚本 + GitHub Actions 云构建**。
+依据 `../智慧五月花-漏洞详细报告与软件化开发规格.md`（v1.0）与 `../B方案-UUIDv1预测审批绕过-详细文档.md`（2026-12-22 更新）实现的 iOS 原生应用（SwiftUI），提供 **Xcode 工程 + 一键生成 IPA 脚本 + GitHub Actions 云构建**。
+
+> 2026-12-22 更新：新增「数据」Tab，接入文档第 11 节（WX-09 打卡记录与抓拍照片、WX-10 巡课/检查报告）及 11.8 / 11.10 补充元数据；学生页卡片改为白底；当天考勤为空的提示与说明见 4.9 与 Q8。
 
 | 项 | 值 |
 |---|---|
@@ -50,7 +52,7 @@ TEAM_ID=XXXXXXXXXX DEFAULT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx sh scripts/bui
 仓库已带 `.github/workflows/unsigned-ipa.yml`：
 
 1. 把 `五月花查询-iOS/` 推送到 GitHub 仓库（main/master 分支，或手动触发 Actions）。
-2. Actions 在 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.6 SDK）运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。以 iOS 26+ SDK 构建后，系统 `TabView` 在 iOS 26/27 上自动呈现官方 Liquid Glass 悬浮底栏；旧系统回退为经典底栏。
+2. Actions 在 `xcode-27` 运行器（Xcode 27 / iOS 27 SDK，公开仓库可用）运行 `bash scripts/make_unsigned_ipa.sh`，上传产物 `mayquery-unsigned-ipa`（`dist/五月花查询-1.0.0(1)-unsigned.ipa`）。以 iOS 27 SDK 构建后，系统 `TabView` 在 iOS 27 上自动呈现官方 Liquid Glass 悬浮底栏；旧系统回退为经典底栏（如运行器不可用可改回 `macos-26-intel`，Xcode 26.6 / iOS 26.6 SDK 同样支持 Liquid Glass）。
 3. 在 Windows / macOS / Linux 上用 **Sideloadly**、**AltStore**、**爱思助手** 等工具打开该 IPA，登录自己的 Apple ID 完成签名安装。
    - 免费 Apple ID：7 天有效期，最多 3 个 App，需在设备上信任开发者证书（设置 → 通用 → VPN 与设备管理）。
    - 付费开发者账号：1 年有效期；若设备 UDID 未加入描述文件，仍可用 Sideloadly 的“签名 + 安装”流程。
@@ -86,6 +88,7 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ JSONValue.swift                  # 通用 JSON 值、扁平化、类型兼容
 │  │  ├─ Models.swift                     # 学生/课程/归寝/教职工/请假模型
 │  │  ├─ LeaveFormModel.swift             # getFormDetail formList 解析（字段/选项/附件/图标）
+│  │  ├─ DataCenterModels.swift           # WX-09 打卡、WX-10 巡课/检查报告、11.8 元数据模型与图片 URL 解析
 │  │  └─ AccountModels.swift              # LoginUser / LoginResult / SavedAccount
 │  ├─ Services/
 │  │  ├─ MayConfig.swift                  # 基础地址、白名单、PII 脱敏、日期格式
@@ -100,15 +103,21 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ SecureImageLoader.swift          # 图片白名单下载 + 缩略图/全屏查看
 │  │  └─ UUIDv1Candidates.swift           # B 方案 UUIDv1 三层候选（A 191 / B 13,370 / C 61,696）
 │  ├─ ViewModels/
-│  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出
+│  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出、当日为空提示
 │  │  ├─ EmployeeViewModel.swift          # 教职工查询、搜索、分页、导出
-│  │  └─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 16 三层候选探测
+│  │  ├─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 16 三层候选探测
+│  │  └─ DataCenterViewModel.swift        # 打卡/巡课/检查分页列表、通用加载模型（防串页）
 │  ├─ Views/
-│  │  ├─ RootView.swift                   # 四个 Tab + 系统原生 TabView 底栏（iOS 26/27 Liquid Glass，tabBarMinimizeBehavior）
-│  │  ├─ StudentQueryView.swift           # 学生页（回改液态玻璃卡片）：筛选栏、统计卡、学生行卡、分页
-│  │  ├─ StudentDetailView.swift          # 学生详情（液态玻璃）：名片区、统计卡、课程考勤、归寝、照片预览
-│  │  ├─ LegacyGlassComponents.swift      # 学生页液态玻璃组件：CardView / StatCard / FilterChip / EmptyState / PaginationBar
+│  │  ├─ RootView.swift                   # 五个 Tab（学生/教职工/请假/数据/设置）+ 系统原生 TabView 底栏（iOS 27 Liquid Glass）
+│  │  ├─ StudentQueryView.swift           # 学生页（液态玻璃背景 + 白底卡片）：筛选栏、统计卡、学生行卡、分页
+│  │  ├─ StudentDetailView.swift          # 学生详情（白底卡片）：名片区、统计卡、课程考勤、归寝、照片预览
+│  │  ├─ LegacyGlassComponents.swift      # 学生页白底卡片组件：whiteCard / CardView / StatCard / FilterChip / PaginationBar
 │  │  ├─ LiquidGlass.swift                # Liquid Glass 背景与 glassSurface / 按钮样式（iOS 26+ 走原生 glassEffect）
+│  │  ├─ DataCenterView.swift             # 数据中心入口：WX-09 / WX-10 / 11.8 补充数据导航
+│  │  ├─ CommuteRecordView.swift          # WX-09 打卡识别记录：日期/类型/姓名或证件号筛选、服务端分页、抓拍照片
+│  │  ├─ InspectionReportViews.swift      # WX-10 巡课记录 / 检查报告：列表、详情 Sheet、照片全屏预览
+│  │  ├─ MoreDataView.swift               # 11.8 补充数据子页：流程定义、操行分、公司配置、模板、班级、通知招聘、月度分布
+│  │  ├─ DataCenterComponents.swift       # 数据中心通用组件：白卡、ServerPager、DataPhotoRow、MetadataListView
 │  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出（原生 List）
 │  │  ├─ LeaveConsoleView.swift           # 分段筛选 + 我发起的流程列表
 │  │  ├─ LeaveDetailView.swift            # 流程信息、审批节点、请假表单（美化）、B 方案审批验证与进度
@@ -122,6 +131,7 @@ sh scripts/make_unsigned_ipa.sh
 │  ├─ build_ipa.sh                        # 已签名 IPA 一键构建
 │  ├─ make_unsigned_ipa.sh                # 未签名 IPA 构建
 │  ├─ gen_xcodeproj.js                    # 重新生成 pbxproj + shared scheme
+│  ├─ verify_project.js                   # 工程自检（B 方案算法、界面、数据中心等，纯 Node）
 │  └─ make_icon.js                        # 重新生成 AppIcon PNG（纯 Node）
 ├─ .github/workflows/unsigned-ipa.yml     # 云构建未签名 IPA
 ├─ project.yml                            # XcodeGen 可选配置
@@ -160,8 +170,11 @@ node scripts/gen_xcodeproj.js
 | FR-13 审计日志 | 每次接口请求记录方法、路径、耗时、业务码/HTTP 状态、脱敏消息；审批验证记录命中/未命中/取消；日志页展示并可清空；不记录 token/PII |
 | FR-14 缓存与刷新 | TTL：学生 180s、课程/归寝 60s、班级 600s、教职工 300s、流程 30s；下拉刷新与刷新按钮强制更新；设置页清空内存缓存 |
 | FR-15 设置 | 版本、Bundle ID、服务地址、Token 来源、接口检查、清缓存、清日志、导出目录说明 |
+| FR-16 数据中心 · WX-09 打卡记录 | 「数据」Tab → 打卡识别记录：`commuteRecord/myRecordPage`，日期选择 + 7 种打卡类型 + 姓名 / 18 位身份证号筛选；服务端分页每页 100 条；卡片显示姓名、类型徽标、时间、脱敏证件号、设备/通道与 58×58 抓拍缩略图（点击全屏）；输入教职工姓名或身份证号可查教师打卡；字段解析兼容 `url`、`certNo`、`personName`、`type`、`deviceName`、`channelName` |
+| FR-17 数据中心 · WX-10 巡课与检查报告 | 「数据」Tab → 巡课记录：`classInspection/getAllSubmit`（每页 20 条）展示课程/班级/节次、教师/巡课人、应到/实到/请假/缺勤/睡觉、出勤率、7 项课堂评分、巡课照片；「检查报告」：`report/getAllCheckReport`（每页 20 条）展示类型/状态、位置、问题、意见、责任人、现场照片与整改照片；两者均可点击「查看详情」经 `classInspection/detail` / `report/getCheckReportById` 拉取完整详情并全屏查看照片 |
+| FR-18 数据中心 · 11.8 / 11.10 补充数据 | 流程定义（`getProcessGroups` + `getProcessByGroup`，学生组 3 + 员工组 9）、学期与本人操行分（`getTermOptions` / `termScore` / `termDeduct`，只读）、操行分规则（`studentBehaviorRule/list` 52 条）、检查报告类型（`type/list`）、公司/客户配置（`companyConfig/page` 全量分页）、订阅消息模板（`templateList` + `countList` 合并剩余次数）、班级/教学班清单（`class/getAllClass` 107 + `classPageSelector` 127）、通知与附件（HTML 清理 + OSS 附件链接）、招聘记录（`student/client/recruit/list`）、打卡月度分布（近 5 个月 + 全时段 total）；操行分修改按文档 11.9 / 12 保持搁置，无写入入口 |
 
-视觉：学生页液态玻璃卡片主色 `#1D4ED8`；其余页原生简洁风格主色 `.indigo`；底栏为系统原生 TabView（iOS 26/27 上为官方 Liquid Glass 悬浮底栏），适配 iPhone / iPad 竖横屏。
+视觉：学生页保留液态玻璃光斑背景，卡片（筛选栏、统计卡、学生行卡、分页条、详情卡片）统一改为**白底**（`whiteCard`：白色圆角 + 细描边 + 轻阴影，卡片内容固定浅色语义，深色模式下同样可读），主色 `#1D4ED8`；数据中心使用白底卡片 + 服务端分页；其余页原生简洁风格主色 `.indigo`；底栏为系统原生 TabView（五 Tab：学生 / 教职工 / 请假 / 数据 / 设置；iOS 27 上为官方 Liquid Glass 悬浮底栏），适配 iPhone / iPad 竖横屏。
 
 ---
 
@@ -249,17 +262,42 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 - **账号存储**：账号列表与 token/用户资料保存于 `UserDefaults("mayAccounts" / "mayActiveAccountId" / "mayToken")`；勾选「记住密码」时密码写入 Keychain（service `com.may.studentquery.accounts`，`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`），日志与导出文件不含密码。
 - **账号管理入口**：学生页右上角钥匙按钮；设置页「账号管理与登录」。支持切换账号（token 变化后各 Tab 自动重新加载）、重新登录当前账号（预填账号与已保存密码）、删除账号（同步删 Keychain 密码）、手动 Token 模式。
 
-### 4.7 界面：学生液态玻璃 + 其余原生简洁 + iOS 27 原生液态玻璃底栏
+### 4.7 界面：学生液态玻璃背景 + 白底卡片 + 其余原生简洁 + iOS 27 原生液态玻璃底栏
 
-- **学生页（回改版）**：恢复液态玻璃卡片风格——`LiquidGlassBackground` 光斑背景、`CardView`/`StatCard`/`FilterChip`/`StudentRowCard`/`PaginationBar`；顶部日期 + 班级/状态菜单筛选，6 个统计卡（筛选人数、正常/迟到/请假/缺卡节次、迟到分钟），学生行卡显示序号、姓名、脱敏身份证、班级、节次统计与状态徽标；`LiquidGlass.swift` 在 Xcode 26+/iOS 26+ 走原生 `.glassEffect`，旧系统回退 `ultraThinMaterial` 高光描边。学生详情页同步恢复名片区、9 个统计卡、课程考勤卡、归寝卡与全屏图片预览。
+- **学生页（白底卡片版）**：保留 `LiquidGlassBackground` 光斑背景与 `CardView`/`StatCard`/`FilterChip`/`StudentRowCard`/`PaginationBar` 结构；按使用要求，**所有卡片数据区改为白底**——新增 `whiteCard(cornerRadius:shadow:)` 修饰器（`Color.mayCard = Color.white`、`Color.black.opacity(0.06)` 细描边、轻阴影），并强制卡片内容使用浅色语义（`.environment(\.colorScheme, .light)`），保证深色模式外观下白底卡片上的文字依然清晰；筛选栏（日期 + 班级/状态菜单）、6 个统计卡（筛选人数、正常/迟到/请假/缺卡节次、迟到分钟）、学生行卡（序号、姓名、脱敏身份证、班级、节次统计与状态徽标）、分页条及学生详情页的名片区/9 个统计卡/课程考勤卡/归寝卡统一白底。外层的 `LiquidGlassBackground` 光斑背景与 `FilterChip` 仍保持液态玻璃质感。
+- **当天列表为空提示**：`StudentViewModel.emptyHint` 在选中日期为今天且 `rows.isEmpty` 时显示“今日考勤汇总由服务端按考勤记录生成，上午可能尚未生成（0 条）；生成后下拉刷新即可，通常中午前后出现数据”；非今天仍提示点击刷新拉取当日数据。
 - **教职工 / 请假 / 设置 / 登录 / 账号管理**：沿用 `MayQueryPreview` 的原生简洁风格——`List` + `.listStyle(.insetGrouped)` / `Form`、大标题、`.searchable`、`.segmented` 筛选、`PreviewRow` + `StatusText`、空态 `PlaceholderRow`、`CopyValueRow`、`.borderedProminent` 主按钮、`.swipeActions` 左滑删除；主色 `.indigo`（AccentColor `#5856D6`），设置页「外观」支持跟随系统 / 浅色 / 深色。
 - **请假详情的请假表单（美化）**：`LeaveFormParser` 解析 `getFormDetail.formList`（label/name/title、type、props.value、props.options、附件、HTML 清理、隐藏字段过滤），`LeaveFormFieldRow` 按值长度自动选择：
   - 短值：原生 `LabeledContent` 两列布局（图标 + 字段名 / 右对齐值，可长按选择）；
   - 长文本：字段图标 + 标签 + 多行正文；
   - 附件：`paperclip` 链接（HTTPS 可点击打开）；
   - 无 `formList` 时回退为扁平键值列表；表头显示「共 N 项」。
-- **iOS 27 原生官方液态玻璃底栏**：`RootView` 使用系统 `TabView` 标准 tab（`学生 / 教职工 / 请假 / 设置`），不绘制自定义底栏背景；GitHub Actions 使用 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.6 SDK）。以 iOS 26+ SDK 构建后，应用在 iOS 26/27 上由系统自动呈现官方 Liquid Glass 悬浮玻璃底栏，并通过 `tabBarMinimizeBehavior(.onScrollDown)` 支持下滑收起（`#if compiler(>=6.2)` + `if #available(iOS 26.0, *)`，旧系统自动回退经典底栏）。工程部署目标保持 iOS 16.0。（GitHub 托管 `xcode-27` 运行器为 arm64 且未对私有仓库开放，故选用带 Xcode 26.6 的 Intel 运行器。）
-- **云构建**：`.github/workflows/unsigned-ipa.yml` 使用 `runs-on: macos-26-intel`（Xcode 26.6 / iOS 26.6 SDK），其余步骤不变。
+- **iOS 27 原生官方液态玻璃底栏**：`RootView` 使用系统 `TabView` 标准 tab（五 Tab：`学生 / 教职工 / 请假 / 数据 / 设置`），不绘制自定义底栏背景；仓库改为公开后，GitHub Actions 使用 `xcode-27` 运行器（Xcode 27 / iOS 27 SDK）。以 iOS 27 SDK 构建后，应用在 iOS 27 上由系统自动呈现官方 Liquid Glass 悬浮玻璃底栏，并通过 `tabBarMinimizeBehavior(.onScrollDown)` 支持下滑收起（`#if compiler(>=6.2)` + `if #available(iOS 26.0, *)`，旧系统自动回退经典底栏）。工程部署目标保持 iOS 16.0。若 `xcode-27` 运行器暂不可用，可改回 `macos-26-intel`（Xcode 26.6 + iOS 26.6 SDK）构建，同样启用 Liquid Glass。
+- **云构建**：`.github/workflows/unsigned-ipa.yml` 使用 `runs-on: xcode-27`（Xcode 27 / iOS 27 SDK），其余步骤不变。
+
+### 4.8 数据中心（文档第 11 节新增数据）
+
+- **入口**：第五个 Tab「数据」（`DataCenterView`），分组列出 WX-09、WX-10 与 11.8 / 11.10 补充数据；全部为只读 `GET` 请求，沿用 `MayAPI` 的 token、超时、重试、审计日志与图片白名单（`jxfwlvroad1.oss-cn-chengdu.aliyuncs.com`）。
+- **WX-09 打卡识别记录**（`CommuteRecordView`）：
+  - `GET /may/attendance/app/commuteRecord/myRecordPage`，参数 `current/size=100/orgCode=WYHJSXY/startTime/endTime`，可选 `type`、`personName` 或 `certNo`；日期选择生成 `YYYY-MM-DD 00:00:00` ~ `23:59:59`。
+  - 搜索框输入姓名走 `personName`，输入 15 位以上数字/`X` 走 `certNo`；输入教职工姓名或 18 位身份证号即可查教师打卡与抓拍照片。
+  - 类型映射（与小程序 `pages/punchRecord/index.js` 一致）：`IN` 入校、`OUT` 离校、`ON_CLASS` 上课考勤、`ON_DORMITORY` 寝室考勤、`ON_WORK` 上班考勤、`CANTEEN_DINING` 员工食堂用餐、`STUDENT_CANTEEN_DINING` 团结食堂学生用餐。
+  - 服务端分页（每页 100 条，显示总数/页数，上一页/下一页）；卡片展示姓名、类型徽标、`eventTime`、脱敏 `certNo`、`deviceName`/`channelName`、`url` 抓拍缩略图（58×58，点击全屏，`url` 为空显示“无抓拍照片”）。
+- **WX-10 巡课与检查报告**（`InspectionReportViews`）：
+  - 巡课记录：`classInspection/getAllSubmit`（每页 20 条）与 `classInspection/detail?id=`；卡片展示课程、教学班/节次、教师/巡课人、时间、院系，应到/实到/请假/缺勤/睡觉、出勤率、7 项评分（课前规范/课堂礼仪/教师规范/普通话/课堂纪律/手机管控/教室卫生）与 `photoUrl` 照片；点击“查看详情”弹出 Sheet 拉取完整详情。
+  - 检查报告：`report/getAllCheckReport`（每页 20 条）与 `report/getCheckReportById?id=`；卡片展示类型、状态徽标、位置、问题、整改意见、上报人/责任人、上报时间、`photoUrl` 与 `processingPhotoUrl`；详情 Sheet 展示处理选项、报告 ID 等完整字段。
+  - 照片支持多 URL（逗号/换行/JSON 数组）解析，缩略图点击全屏预览。
+- **11.8 / 11.10 补充数据**（`MoreDataView`）：
+  - 流程定义：`process/getProcessGroups` + `process/getProcessByGroup?groupId=&tenantId=wyh_jsxy`，按分组展示名称、`flowId`、`uniqueId`、`processType`（学生组 3 个流程、员工组 9 个流程）。
+  - 学期与本人操行分：`studentBehavior/getTermOptions` → `termScore?term=` + `termDeduct?term=`，展示当前学期、本人操行分、扣分明细数量与学籍信息；操行分规则 `studentBehaviorRule/list`（52 条，加分/扣分、分值、描述、启用状态）。
+  - 检查报告类型 `type/list`；公司/客户配置 `companyConfig/page`（自动翻页全量）；订阅消息模板 `wxMaSubscribe/templateList` + `wxMaSubscribe/countList`（按 `templateId` 合并 `remainCount`）；班级清单 `class/getAllClass`（行政班 107）与 `coursePatrol/classPageSelector`（教学班 127，复用 `fetchClasses` 缓存）；通知 `notice/getNoticeList`（正文去 HTML、附件链接）与招聘 `student/client/recruit/list`（岗位、单位、薪资、人数、联系方式、要求、附件）；打卡月度分布（近 5 个月 + 全时段，调用 `commuteRecord/myRecordPage` 读取 `total`）。
+  - **只读与搁置**：操行分修改 `studentBehaviorChange/apply` 及一切写入接口按文档 11.9 / 12 保持搁置，App 中不提供入口，代码未接入任何新增写接口。
+
+### 4.9 为什么有时当天数据上午为空、中午前后才有？
+
+- **原因在服务端数据生成时机，客户端日期/时区/缓存逻辑正常**：学生页按所选日期请求 `POST /may/attendance/app/student/page`，`startDate=endDate=当天`（`MayConfig.dateString` 使用设备本地时区，当前为 Asia/Shanghai）。该接口返回的是**服务端已生成的学生当日考勤汇总**，由当天考勤记录汇总产生；清晨/上午汇总尚未生成或尚无考勤记录时，服务端返回 `total=0`，因此列表一条都没有；中午前后各节次考勤数据产生并汇总后，同一日期请求即可返回全校数千条记录。
+- **本机复测（2026-12-22 15:05 左右，学生 token）**：`student/page` 当天 `total=3593`、前一天 `3610`、2026-12-20 `203`；无日期过滤 `total=316699`；未来日期 `2026-12-23` 返回 `total=0`。说明接口按日期返回已生成的汇总，空结果不是 App 丢数据或本地缓存问题（缓存 TTL 180s，右上角刷新 / 下拉刷新都会跳过缓存强制请求）。
+- **客户端处理**：今日且 `rows.isEmpty` 时在学生页空态展示上述说明，提示用户中午前后下拉刷新；不自动高频轮询以避免无意义请求。
 
 ---
 
@@ -271,7 +309,7 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-01a 账号登录 | 右上角钥匙 → 登录小程序账号，输入账号密码 | 密码经 SM2 加密后登录成功；显示姓名/角色/班级；token 自动生效，各页自动刷新 |
 | TC-01b 账号管理 | 登录第二个账号 → 账号管理里切换、重新登录、删除 | 当前账号高亮；切换后 token 与数据随之变化；删除当前账号自动切到下一个或清空；Keychain 密码同步清除 |
 | TC-01c 记住密码 | 勾选记住密码登录 → 退出后重新打开登录页 | 账号与密码自动预填（来自 Keychain）；取消勾选后再次登录会删除已存密码 |
-| TC-01d 界面风格 | 浏览学生/教职工/请假/设置/登录/账号管理页，并切换 设置 → 外观 | 学生页为液态玻璃卡片（筛选栏/统计卡/学生行卡/分页）；其余页为原生 insetGrouped/Form；iOS 26/27 真机上底栏为系统官方 Liquid Glass 悬浮玻璃底栏且下滑可收起；外观切换立即生效并在重启后保留 |
+| TC-01d 界面风格 | 浏览学生/教职工/请假/数据/设置/登录/账号管理页，并切换 设置 → 外观 | 学生页为液态玻璃背景 + 白底卡片（筛选栏/统计卡/学生行卡/分页/详情卡），深色外观下卡片仍为白底且文字清晰；其余页为原生 insetGrouped/Form；iOS 27 真机上底栏为系统官方 Liquid Glass 悬浮玻璃底栏且下滑可收起；外观切换立即生效并在重启后保留 |
 | TC-02 学生列表 | 学生页选 2026-12-21，刷新 | 共 3,572 条，18 页并发拉取；统计卡：正常/迟到/请假/缺卡节次合计与迟到分钟正确 |
 | TC-03 筛选 | 搜索“张”、班级“预科2班”、状态“缺卡” | 列表、人数、统计卡同步变化；翻页重置到第 1 页 |
 | TC-04 学生详情 | 点击任一学生 | 名片区、汇总卡、课程考勤、归寝记录加载完成 |
@@ -289,8 +327,13 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-13 审批验证失败态 | 对已结束/已撤回流程，或 processInstanceId 非 UUIDv1 | Button 禁用；代码层同样拦截并提示无需审批验证 / 不是合法 UUIDv1 |
 | TC-14 二次确认取消 | 弹窗点取消 | 不发送任何 completeTask 请求 |
 | TC-15 缓存刷新 | 刷新按钮 / 下拉刷新 | 重新请求上游，`fetchedAt` 更新 |
+| TC-16 当天数据为空提示 | 上午打开学生页（当天汇总返回 0 条） | 空态显示“今日考勤汇总由服务端按考勤记录生成，上午可能尚未生成（0 条）；生成后下拉刷新即可”；中午前后下拉刷新后出现全校记录 |
+| TC-17 学生页白底卡片 | 学生页与任一学生详情；切换浅色/深色外观 | 筛选栏、统计卡、学生行卡、分页条、详情卡片均为白底；深色模式下卡片保持白底且文字为深色，可读；外层仍见液态玻璃光斑背景 |
+| TC-18 WX-09 打卡记录 | 数据 Tab → 打卡识别记录；默认日期查看、切换类型、按姓名/身份证搜索、翻页、点击缩略图 | 总数为当天接口 total（2026-12-22 约 1.3 万+）；每页 100 条，上一页/下一页可用；类型徽标中文正确；输入教师姓名或身份证号可查教师打卡；抓拍缩略图可全屏查看；`url` 为空显示“无抓拍照片” |
+| TC-19 WX-10 巡课 / 检查报告 | 数据 Tab → 巡课记录 / 检查报告；翻页、点击查看详情、点击照片 | 巡课列表显示课程/班级/出勤/评分/照片（total≈1764），详情 Sheet 经 `detail?id=` 返回完整字段；检查报告列表显示类型/状态/问题/照片（total≈96），详情 Sheet 经 `getCheckReportById?id=` 返回完整字段；照片全屏可看 |
+| TC-20 11.8 补充数据 | 数据 Tab → 流程定义、学期与操行分、操行分规则、报告类型、公司配置、订阅模板、班级清单、通知与招聘、打卡月度分布 | 流程定义 3 分组（学生组 3 流程 + 员工组 9 流程）；操行分规则 52 条；报告类型 4 条；公司配置 61 条；订阅模板 8 条（含剩余次数）；行政班 107 / 教学班 127；通知 2 条（员工通知附件可点）、招聘 1 条；月度分布显示近 5 个月与全时段 total；全部只读，无操行分写入入口 |
 
-非功能：首屏 3,572 条 18 页并发 6（约 10s 内，4G）；缓存命中即时；审批探测 B 方案三层共 75,257 个候选（A 191 / B 13,370 / C 61,696），并发 16，命中即停（A 层命中一般 <1s）。
+非功能：首屏 3,572 条 18 页并发 6（约 10s 内，4G）；缓存命中即时；审批探测 B 方案三层共 75,257 个候选（A 191 / B 13,370 / C 61,696），并发 16，命中即停（A 层命中一般 <1s）；数据中心列表服务端分页（打卡 100/页、巡课与检查报告 20/页），不整表拉取；打卡月度分布仅 6 次 `size=1` 统计请求。
 
 ---
 
@@ -312,7 +355,7 @@ iOS 应用沙盒不允许直接写系统公共目录。文件在“文件”App 
 确认流程 `status=1`；确认 `processInstanceId` 为 UUIDv1（第 13 位为 `1`）；B 方案 A 层覆盖 dm 10–200、N=46，B 层覆盖 N 20–90，C 层全量兜底（共 75,257 个候选）。若仍未命中，说明 N 明显超出 20–90、dm 超过 250，或服务端已改用随机 UUIDv4 / 其它 ID 生成器（属于“已修复”预期）。
 
 **Q6：iOS 版本要求？**
-工程部署目标 iOS 16.0；云构建使用 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.6 SDK）以启用 iOS 26/27 官方 Liquid Glass 底栏与原生 `glassEffect`。用旧版 Xcode 打开时，底栏与玻璃效果自动回退为经典样式（代码含 `#if compiler(>=6.2)` 与 `if #available(iOS 26.0, *)` 分支）。
+工程部署目标 iOS 16.0；仓库公开后云构建使用 `xcode-27` 运行器（Xcode 27 / iOS 27 SDK）以启用 iOS 27 官方 Liquid Glass 底栏与原生 `glassEffect`。若该运行器不可用，`.github/workflows/unsigned-ipa.yml` 可改回 `runs-on: macos-26-intel`（Xcode 26.6 + iOS 26.6 SDK）。用旧版 Xcode 打开时，底栏与玻璃效果自动回退为经典样式（代码含 `#if compiler(>=6.2)` 与 `if #available(iOS 26.0, *)` 分支）。
 
 **Q7：Android 上能直接打 IPA 吗？**
 IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `MayQuery.xcodeproj` 与两套构建脚本、GitHub Actions 工作流；在 Android 上把目录推到 GitHub 触发 Actions 即可拿到未签名 IPA，再用 Sideloadly（Android 无法运行，需 Windows/macOS/Linux）或他人设备签名安装。
@@ -332,4 +375,12 @@ IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `Ma
 
 ---
 
-*文档依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0（2026-12-22）实现。*
+**Q8：为什么今天的数据早上一条都没有，中午才有？**
+不是 App 本地问题。学生页的 `student/page` 返回的是服务端按当天考勤记录生成的**学生当日考勤汇总**：清晨/上午汇总尚未生成时，服务端对 `startDate=endDate=今天` 返回 `total=0`；中午前后各节次考勤数据生成并汇总后，同一请求即可返回全校数据。App 的日期参数使用本地时区（Asia/Shanghai），缓存 TTL 180 秒且刷新/下拉刷新强制跳过缓存，不会把新数据挡住。客户端已在今日空态显示说明，中午前后下拉刷新即可；详见 4.9 节。
+
+**Q9：数据中心的“操行分”能改分吗？**
+不能。文档 11.9 / 12 明确操行分修改已搁置，数据中心只接入了 `termScore` / `termDeduct` / `studentBehaviorRule/list` 等只读 GET 接口，没有任何写入入口。
+
+---
+
+*文档依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0（2026-12-22）与《B方案-UUIDv1预测审批绕过-详细文档》（2026-12-22 更新）实现。*

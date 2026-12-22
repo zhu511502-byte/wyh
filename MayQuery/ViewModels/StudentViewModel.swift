@@ -32,6 +32,14 @@ final class StudentViewModel: ObservableObject {
 
     var dateString: String { MayConfig.dateString(selectedDate) }
 
+    /// 当天列表为空时的提示：服务端按考勤记录生成当日汇总，生成完成前查询当天会返回 0 条。
+    var emptyHint: String {
+        if Calendar.current.isDateInToday(selectedDate) {
+            return "今日考勤汇总由服务端按考勤记录生成，上午可能尚未生成（0 条）；生成后下拉刷新即可，通常中午前后出现数据"
+        }
+        return "点击右上角刷新按钮拉取当日数据"
+    }
+
     var filteredRows: [StudentDayRecord] {
         let kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return rows.filter { row in

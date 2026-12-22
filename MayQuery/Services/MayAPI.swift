@@ -379,6 +379,292 @@ actor MayAPI {
         return array.enumerated().compactMap { pair in DormEvent(json: pair.element, index: pair.offset) }
     }
 
+    // MARK: - 数据中心（文档第 11 节：WX-09 / WX-10 / 11.8 补充数据）
+
+    private func pagedResult<T>(_ data: JSONValue, map: (JSONValue) -> T?) -> PagedResult<T> {
+        let pageInfo = extractPage(data)
+        return PagedResult(
+            items: pageInfo.records.compactMap { map($0) },
+            total: pageInfo.total,
+            pages: max(1, pageInfo.pages),
+            current: pageInfo.current,
+            size: pageInfo.size
+        )
+    }
+
+    /// WX-09：任意学生 token 可拉取全量人员打卡识别记录（含教职工）与抓拍照片。
+    func fetchCommuteRecords(
+        date: String,
+        type: String,
+        keyword: String,
+        page: Int,
+        size: Int = 100,
+        token: String
+    ) async throws -> PagedResult<CommuteRecord> {
+        var query: [String: String] = [
+            "current": "\(page)",
+            "size": "\(size)",
+            "orgCode": "WYHJSXY",
+            "startTime": "\(date) 00:00:00",
+            "endTime": "\(date) 23:59:59"
+        ]
+        if !type.isEmpty { query["type"] = type }
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            let isCertNo = trimmed.count >= 15 && trimmed.allSatisfy { $0.isNumber || $0 == "X" || $0 == "x" }
+            query[isCertNo ? "certNo" : "personName"] = trimmed
+        }
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/commuteRecord/myRecordPage",
+            query: query,
+            token: token
+        )
+        return pagedResult(data) { CommuteRecord(json: $0) }
+    }
+
+    /// 打卡记录总数：传时间范围则统计该区间，不传则统计全时段。
+    func fetchCommuteTotal(startTime: String? = nil, endTime: String? = nil, token: String) async throws -> Int {
+        var query: [String: String] = ["current": "1", "size": "1", "orgCode": "WYHJSXY"]
+        if let startTime, !startTime.isEmpty { query["startTime"] = startTime }
+        if let endTime, !endTime.isEmpty { query["endTime"] = endTime }
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/commuteRecord/myRecordPage",
+            query: query,
+            token: token
+        )
+        return extractPage(data).total
+    }
+
+    /// WX-10：巡课记录列表（每页 20 条，服务端分页）。
+    func fetchClassInspections(page: Int, size: Int = 20, token: String) async throws -> PagedResult<ClassInspectionRecord> {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/classInspection/getAllSubmit",
+            query: ["current": "\(page)", "size": "\(size)"],
+            token: token
+        )
+        return pagedResult(data) { ClassInspectionRecord(json: $0) }
+    }
+
+    func fetchClassInspectionDetail(id: String, token: String) async throws -> ClassInspectionRecord {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/classInspection/detail",
+            query: ["id": id],
+            token: token
+        )
+        guard let item = ClassInspectionRecord(json: data) else {
+            throw APIError.decoding("巡课详情为空")
+        }
+        return item
+    }
+
+    /// WX-10：检查报告列表（每页 20 条，服务端分页）。
+    func fetchCheckReports(page: Int, size: Int = 20, token: String) async throws -> PagedResult<CheckReportRecord> {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/report/getAllCheckReport",
+            query: ["current": "\(page)", "size": "\(size)"],
+            token: token
+        )
+        return pagedResult(data) { CheckReportRecord(json: $0) }
+    }
+
+    func fetchCheckReportDetail(id: String, token: String) async throws -> CheckReportRecord {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/report/getCheckReportById",
+            query: ["id": id],
+            token: token
+        )
+        guard let item = CheckReportRecord(json: data) else {
+            throw APIError.decoding("检查报告详情为空")
+        }
+        return item
+    }
+
+    // MARK: - 数据中心 · 11.8 补充元数据
+
+    func fetchProcessGroups(token: String) async throws -> [ProcessGroupItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/process/getProcessGroups",
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { ProcessGroupItem(json: $0) }
+    }
+
+    func fetchProcessFlows(groupId: String, token: String) async throws -> [ProcessFlowItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/process/getProcessByGroup",
+            query: ["groupId": groupId, "tenantId": MayConfig.tenantId],
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { ProcessFlowItem(json: $0) }
+    }
+
+    func fetchBehaviorRules(token: String) async throws -> [BehaviorRuleItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/studentBehaviorRule/list",
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { BehaviorRuleItem(json: $0) }
+    }
+
+    func fetchReportTypes(token: String) async throws -> [ReportTypeItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/type/list",
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { ReportTypeItem(json: $0) }
+    }
+
+    func fetchCompanyConfigs(token: String) async throws -> [CompanyConfigItem] {
+        let firstData = try await request(
+            method: "GET",
+            path: "/may/attendance/app/companyConfig/page",
+            query: ["current": "1", "size": "100"],
+            token: token
+        )
+        let firstPage = extractPage(firstData)
+        var all = firstPage.records
+        if firstPage.pages > 1 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: firstPage.pages, concurrency: 4) { current in
+                let data = try await self.request(
+                    method: "GET",
+                    path: "/may/attendance/app/companyConfig/page",
+                    query: ["current": "\(current)", "size": "100"],
+                    token: tokenValue
+                )
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest { all.append(contentsOf: pageRecords) }
+        }
+        return all.compactMap { CompanyConfigItem(json: $0) }
+    }
+
+    func fetchSubscribeTemplates(token: String) async throws -> [SubscribeTemplateItem] {
+        let listData = try await request(
+            method: "GET",
+            path: "/may/attendance/app/wxMaSubscribe/templateList",
+            token: token
+        )
+        let countData = try? await request(
+            method: "GET",
+            path: "/may/attendance/app/wxMaSubscribe/countList",
+            query: ["current": "1", "size": "100"],
+            token: token
+        )
+        var remainByTemplate: [String: Int] = [:]
+        if let countData {
+            let records = countData.arrayValue ?? extractPage(countData).records
+            for item in records {
+                guard let d = item.objectValue else { continue }
+                let tid = d.str("templateId")
+                if !tid.isEmpty, let remain = d.optInt("remainCount") {
+                    remainByTemplate[tid] = remain
+                }
+            }
+        }
+        let array = listData.arrayValue ?? extractPage(listData).records
+        return array.compactMap { item -> SubscribeTemplateItem? in
+            guard let base = SubscribeTemplateItem(json: item) else { return nil }
+            return SubscribeTemplateItem(
+                bizType: base.bizType,
+                bizName: base.bizName,
+                templateId: base.templateId,
+                pagePath: base.pagePath,
+                remainCount: base.remainCount ?? remainByTemplate[base.templateId]
+            )
+        }
+    }
+
+    func fetchAllClasses(token: String) async throws -> [AllClassItem] {
+        let firstData = try await request(
+            method: "GET",
+            path: "/may/attendance/app/class/getAllClass",
+            query: ["current": "1", "size": "200"],
+            token: token
+        )
+        let firstPage = extractPage(firstData)
+        var all = firstPage.records
+        if firstPage.pages > 1 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: firstPage.pages, concurrency: 4) { current in
+                let data = try await self.request(
+                    method: "GET",
+                    path: "/may/attendance/app/class/getAllClass",
+                    query: ["current": "\(current)", "size": "200"],
+                    token: tokenValue
+                )
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest { all.append(contentsOf: pageRecords) }
+        }
+        return all.compactMap { AllClassItem(json: $0) }
+    }
+
+    func fetchTermOptions(token: String) async throws -> [TermOptionItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/studentBehavior/getTermOptions",
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { TermOptionItem(json: $0) }
+    }
+
+    func fetchTermScore(term: String, token: String) async throws -> TermScoreItem? {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/studentBehavior/termScore",
+            query: ["term": term],
+            token: token
+        )
+        return TermScoreItem(json: data)
+    }
+
+    func fetchTermDeductCount(term: String, token: String) async throws -> Int {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/studentBehavior/termDeduct",
+            query: ["term": term],
+            token: token
+        )
+        return extractPage(data).total
+    }
+
+    func fetchNotices(token: String) async throws -> [NoticeItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/notice/getNoticeList",
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { NoticeItem(json: $0) }
+    }
+
+    func fetchRecruits(token: String) async throws -> [RecruitItem] {
+        let data = try await request(
+            method: "GET",
+            path: "/may/attendance/app/student/client/recruit/list",
+            query: ["current": "1", "size": "50"],
+            token: token
+        )
+        let array = data.arrayValue ?? extractPage(data).records
+        return array.compactMap { RecruitItem(json: $0) }
+    }
+
     // MARK: - 教职工
 
     func fetchEmployees(token: String, refresh: Bool = false) async throws -> EmployeeFetchResult {

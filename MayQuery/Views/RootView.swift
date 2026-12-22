@@ -37,11 +37,16 @@ struct RootView: View {
                     Label("请假", systemImage: "calendar")
                 }
                 .tag(2)
+            DataCenterView()
+                .tabItem {
+                    Label("数据", systemImage: "square.stack.3d.up.fill")
+                }
+                .tag(3)
             LogsSettingsView()
                 .tabItem {
                     Label("设置", systemImage: "gearshape")
                 }
-                .tag(3)
+                .tag(4)
         }
         .tint(.indigo)
     }

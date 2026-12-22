@@ -180,10 +180,14 @@ const employeeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/EmployeeView
 const leaveSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LeaveConsoleView.swift'), 'utf8');
 const settingsViewSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LogsSettingsView.swift'), 'utf8');
 const workflowSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/unsigned-ipa.yml'), 'utf8');
-check('四 Tab：学生 / 教职工 / 请假 / 设置', ['"学生"', '"教职工"', '"请假"', '"设置"'].every((s) => rootSrc.includes(s)));
+check('五 Tab：学生 / 教职工 / 请假 / 数据 / 设置', ['"学生"', '"教职工"', '"请假"', '"数据"', '"设置"'].every((s) => rootSrc.includes(s)) && rootSrc.includes('DataCenterView()'));
 check('系统原生 TabView 底栏 + iOS 26/27 收起行为', rootSrc.includes('TabView(selection: $selectedTab)') && rootSrc.includes('.tabBarMinimizeBehavior(.onScrollDown)') && (() => { try { return rootSrc.includes('if #available(iOS 26.0, *)'); } catch (e) { return false; } })());
-check('云构建使用 macos-26-intel（Xcode 26.6 / iOS 26 SDK，启用原生液态玻璃底栏）', workflowSrc.includes('runs-on: macos-26-intel'));
-check('学生页回改为液态玻璃卡片界面', studentSrc.includes('LiquidGlassBackground()') && studentSrc.includes('StatCard(') && studentSrc.includes('FilterChip(') && studentSrc.includes('PaginationBar(') && studentSrc.includes('StudentRowCard') && studentDetailSrc.includes('LiquidGlassBackground()') && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LegacyGlassComponents.swift')));
+check('云构建使用 xcode-27（Xcode 27 / iOS 27 SDK，启用原生液态玻璃底栏）', workflowSrc.includes('runs-on: xcode-27'));
+const glassComponentsSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LegacyGlassComponents.swift'), 'utf8');
+const studentVMSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/ViewModels/StudentViewModel.swift'), 'utf8');
+check('学生页回改液态玻璃背景 + 卡片组件', studentSrc.includes('LiquidGlassBackground()') && studentSrc.includes('StatCard(') && studentSrc.includes('FilterChip(') && studentSrc.includes('PaginationBar(') && studentSrc.includes('StudentRowCard') && studentDetailSrc.includes('LiquidGlassBackground()') && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LiquidGlass.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LegacyGlassComponents.swift')));
+check('学生页卡片数据改为白底（whiteCard + mayCard = Color.white）', componentsSrc.includes('static let mayCard = Color.white') && glassComponentsSrc.includes('func whiteCard') && glassComponentsSrc.includes('.fill(Color.mayCard)') && studentSrc.includes('.whiteCard(cornerRadius: 18, shadow: false)') && studentSrc.includes('.whiteCard(cornerRadius: 14)') && !studentSrc.includes('.glassSurface') && !glassComponentsSrc.includes('.glassSurface') && glassComponentsSrc.includes('CardView') && glassComponentsSrc.includes('StatCard') && glassComponentsSrc.includes('PaginationBar'));
+check('今日考勤汇总为空时展示服务端生成时机提示', studentVMSrc.includes('var emptyHint') && studentVMSrc.includes('今日考勤汇总由服务端按考勤记录生成') && studentVMSrc.includes('上午可能尚未生成') && studentSrc.includes('vm.emptyHint'));
 check('教职工/请假页保持 insetGrouped 原生列表', [employeeSrc, leaveSrc].every((s) => s.includes('.listStyle(.insetGrouped)')));
 check('预览通用组件齐全', ['struct PreviewRow', 'struct StatusText', 'struct PlaceholderRow', 'struct MetricCell', 'struct PaginationRow'].every((s) => componentsSrc.includes(s)));
 check('设置页为 Form + 外观选择', settingsViewSrc.includes('Form {') && settingsViewSrc.includes('$settings.appearance'));
@@ -191,6 +195,48 @@ check('外观偏好接入根视图', settingsSrc.includes('enum AppAppearance') 
 check('Tab 主色为 indigo', rootSrc.includes('.tint(.indigo)') && appSrc.includes('.tint(.indigo)'));
 check('登录页与账号管理采用原生 Form/List', fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift'), 'utf8').includes('Form {') && fs.readFileSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift'), 'utf8').includes('.listStyle(.insetGrouped)'));
 check('请假表单解析器与美化行组件存在', fs.existsSync(path.join(ROOT, 'MayQuery/Models/LeaveFormModel.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/LeaveFormView.swift')) && leaveDetailSrc.includes('LeaveFormFieldRow(field: field)') && leaveDetailSrc.includes('LeaveFormParser.fields(from: detail)'));
+
+// 8c. 数据中心：文档第 11 节新增数据（WX-09 / WX-10 / 11.8 / 11.10）
+const modelsPath = path.join(ROOT, 'MayQuery/Models/DataCenterModels.swift');
+const dataVM = fs.readFileSync(path.join(ROOT, 'MayQuery/ViewModels/DataCenterViewModel.swift'), 'utf8');
+const dataCenterSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/DataCenterView.swift'), 'utf8');
+const commuteSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/CommuteRecordView.swift'), 'utf8');
+const inspectionSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/InspectionReportViews.swift'), 'utf8');
+const moreSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/MoreDataView.swift'), 'utf8');
+const dataComponentsSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/DataCenterComponents.swift'), 'utf8');
+const dataModels = fs.readFileSync(modelsPath, 'utf8');
+check('数据中心文件齐全', fs.existsSync(modelsPath) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/DataCenterView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/CommuteRecordView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/InspectionReportViews.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/MoreDataView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/DataCenterComponents.swift')));
+const requiredAPIs = [
+  '/may/attendance/app/commuteRecord/myRecordPage',
+  '/may/attendance/app/classInspection/getAllSubmit',
+  '/may/attendance/app/classInspection/detail',
+  '/may/attendance/app/report/getAllCheckReport',
+  '/may/attendance/app/report/getCheckReportById',
+  '/may/attendance/app/process/getProcessGroups',
+  '/may/attendance/app/process/getProcessByGroup',
+  '/may/attendance/app/studentBehaviorRule/list',
+  '/may/attendance/app/type/list',
+  '/may/attendance/app/companyConfig/page',
+  '/may/attendance/app/wxMaSubscribe/templateList',
+  '/may/attendance/app/wxMaSubscribe/countList',
+  '/may/attendance/app/class/getAllClass',
+  '/may/attendance/app/studentBehavior/getTermOptions',
+  '/may/attendance/app/studentBehavior/termScore',
+  '/may/attendance/app/studentBehavior/termDeduct',
+  '/may/attendance/app/notice/getNoticeList',
+  '/may/attendance/app/student/client/recruit/list'
+];
+const missingAPIs = requiredAPIs.filter((p) => !apiSrc.includes(`"${p}"`));
+check('WX-09 / WX-10 / 11.8 接口路径齐全', missingAPIs.length === 0, missingAPIs.join(', '));
+check('打卡接口按日期/orgCode/类型/姓名或证件号筛选', apiSrc.includes('"orgCode": "WYHJSXY"') && apiSrc.includes('"startTime": "\\(date) 00:00:00"') && apiSrc.includes('"endTime": "\\(date) 23:59:59"') && apiSrc.includes('"certNo"') && apiSrc.includes('"personName"') && apiSrc.includes('size: Int = 100'));
+check('数据中心仅接入只读接口（未新增写接口）', !apiSrc.includes('studentBehaviorChange/apply') && !apiSrc.includes('saveOrUpdateCheckReport') && !apiSrc.includes('processedCheckReport') && !apiSrc.includes('file/register') && !apiSrc.includes('classInspection/saveOrUpdate') && !apiSrc.includes('report/deleteCheckReportByIds'));
+check('打卡/巡课/检查/元数据模型与图片 URL 解析', ['struct PagedResult', 'enum CommuteType', 'struct CommuteRecord', 'struct ClassInspectionRecord', 'struct CheckReportRecord', 'enum DataText', 'func splitImageURLs', 'var photoURLs', 'enum MonthRangeHelper', 'static func recentMonths', 'static func monthRange', 'struct ProcessFlowSection', 'struct BehaviorRuleItem', 'struct CompanyConfigItem', 'struct SubscribeTemplateItem', 'struct NoticeItem', 'struct RecruitItem', 'struct CommuteMonthlyStat'].every((s) => dataModels.includes(s)));
+check('打卡类型映射与教职工查询说明', dataModels.includes('case "ON_CLASS": return "上课考勤"') && dataModels.includes('case "ON_WORK": return "上班考勤"') && dataModels.includes('case "CANTEEN_DINING": return "员工食堂用餐"') && commuteSrc.includes('输入教职工姓名或 18 位身份证号即可查教师打卡') && commuteSrc.includes('commuteRecord/myRecordPage') === false);
+check('数据中心页面与子页齐全', ['CommuteRecordView', 'ClassInspectionView', 'CheckReportView', 'ProcessFlowsView', 'TermScoreView', 'BehaviorRulesView', 'ReportTypesView', 'CompanyConfigsView', 'SubscribeTemplatesView', 'ClassListsView', 'NoticeListView', 'RecruitListView', 'CommuteMonthlyView'].every((s) => dataCenterSrc.includes(`\\n                        ${s}()` ) || dataCenterSrc.includes(`${s}()`)));
+check('巡课/检查列表与详情 Sheet 及照片预览', inspectionSrc.includes('fetchClassInspections') && inspectionSrc.includes('fetchClassInspectionDetail') && inspectionSrc.includes('fetchCheckReports') && inspectionSrc.includes('fetchCheckReportDetail') && inspectionSrc.includes('ClassInspectionDetailSheet') && inspectionSrc.includes('CheckReportDetailSheet') && inspectionSrc.includes('FullscreenImageView') && inspectionSrc.includes('DataPhotoRow'));
+check('数据中心通用组件（白卡/分页/键值/缩略图）', dataComponentsSrc.includes('struct ServerPager') && dataComponentsSrc.includes('struct DataSummaryHeader') && dataComponentsSrc.includes('struct DataKeyValueRow') && dataComponentsSrc.includes('struct DataPhotoRow') && dataComponentsSrc.includes('struct MetadataListView') && dataComponentsSrc.includes('.whiteCard('));
+check('分页/加载通用 ViewModel 与并发防串页', dataVM.includes('final class CommuteViewModel') && dataVM.includes('final class ServerPagedViewModel') && dataVM.includes('final class LoadableViewModel') && dataVM.includes('currentGeneration == generation') && moreSrc.includes('fetchProcessGroups') && moreSrc.includes('fetchBehaviorRules') && moreSrc.includes('fetchSubscribeTemplates') && moreSrc.includes('fetchAllClasses') && moreSrc.includes('fetchNotices') && moreSrc.includes('fetchRecruits') && moreSrc.includes('fetchCommuteTotal'));
+check('文档 11.9 操行分修改保持搁置（无写入入口）', moreSrc.includes('操行分修改接口按文档 11.9 / 12 已搁置') && !moreSrc.includes('studentBehaviorChange/apply'));
 
 console.log('');
 if (failures === 0) {

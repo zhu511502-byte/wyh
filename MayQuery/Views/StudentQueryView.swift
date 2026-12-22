@@ -35,7 +35,7 @@ struct StudentQueryView: View {
                     } else if vm.filteredRows.isEmpty {
                         EmptyStateView(
                             title: "没有匹配的学生",
-                            subtitle: vm.rows.isEmpty ? "点击右上角刷新按钮拉取当日数据" : "调整关键词、班级或状态筛选",
+                            subtitle: vm.rows.isEmpty ? vm.emptyHint : "调整关键词、班级或状态筛选",
                             icon: "person.crop.circle.badge.questionmark"
                         )
                     } else {
@@ -164,7 +164,7 @@ struct StudentQueryView: View {
                 }
             }
             .padding(10)
-            .glassSurface(cornerRadius: 18, shadow: false)
+            .whiteCard(cornerRadius: 18, shadow: false)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -281,10 +281,7 @@ struct StudentRowCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.mayCard)
-        )
+        .whiteCard(cornerRadius: 14)
     }
 
     private func classLine(_ row: StudentDayRecord) -> String {

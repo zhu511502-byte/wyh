@@ -1,8 +1,31 @@
 import Foundation
 import SwiftUI
 
-// 学生页面使用的液态玻璃卡片 / 统计卡 / 筛选胶囊 / 分页条（回改学生界面 UI 时恢复）。
+// 学生页面使用的白底卡片 / 统计卡 / 筛选胶囊 / 分页条（回改学生界面 UI 时恢复）。
 // 其余页面（教职工 / 请假 / 设置 / 登录）继续使用 Components.swift 中的原生简洁组件。
+
+extension View {
+    /// 白底卡片：白色圆角背景 + 细描边 + 轻阴影；卡片内容固定使用浅色语义，
+    /// 避免深色模式下白底配浅色文字看不清。
+    func whiteCard(cornerRadius: CGFloat = 18, shadow: Bool = true) -> some View {
+        self
+            .environment(\.colorScheme, .light)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(Color.mayCard)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.black.opacity(0.06), lineWidth: 0.8)
+            )
+            .shadow(
+                color: Color.black.opacity(shadow ? 0.10 : 0),
+                radius: shadow ? 10 : 0,
+                x: 0,
+                y: shadow ? 4 : 0
+            )
+    }
+}
 
 struct CardView<Content: View>: View {
     let content: Content
@@ -15,7 +38,7 @@ struct CardView<Content: View>: View {
         content
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassSurface(cornerRadius: 22)
+            .whiteCard(cornerRadius: 22)
     }
 }
 
@@ -61,7 +84,7 @@ struct StatCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(cornerRadius: 18, tint: color, shadow: false)
+        .whiteCard(cornerRadius: 18, shadow: false)
     }
 }
 
@@ -177,6 +200,6 @@ struct PaginationBar: View {
         .font(.footnote.weight(.semibold))
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .glassSurface(cornerRadius: 20, shadow: false)
+        .whiteCard(cornerRadius: 20, shadow: false)
     }
 }
