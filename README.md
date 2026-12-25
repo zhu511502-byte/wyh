@@ -58,7 +58,7 @@ TEAM_ID=XXXXXXXXXX DEFAULT_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx sh scripts/bui
    - 付费开发者账号：1 年有效期；若设备 UDID 未加入描述文件，仍可用 Sideloadly 的“签名 + 安装”流程。
 4. 可选：在仓库 Secrets 配置 `MAY_DEFAULT_TOKEN`，构建时自动注入内置 token。
 
-**最近一次云构建（2026-12-25）**：commit `001fdc3` → [run 51701192605](https://github.com/zhu511502-byte/wyh/actions/runs/51701192605) 成功；产物 `dist/五月花查询-1.0.0(1)-unsigned.ipa`，1,593,906 字节，SHA-256 `30f4a74d31bcc3d64c2f05bb235773ce1e33ac6d87383e2a0845f33d4e98e2b8`；`DTSDKName=iphoneos26.5`、`DTXcode=2660`、arm64，Info.plist 已含 `NSAllowsArbitraryLoads`（门禁 ISAPI 明文 HTTP）。
+**最近一次云构建（2026-12-25 10:4x）**：commit `23c1f7b` → [run 51711416830](https://github.com/zhu511502-byte/wyh/actions/runs/51711416830) 成功；产物 `dist/五月花查询-1.0.0(1)-unsigned.ipa`，1,600,211 字节，SHA-256 `0dbea847a68bd05fdd5146f6ba6d6ae8e6fc53b95a00418239b67fb8d56c2951`；`DTSDKName=iphoneos26.5`、`DTXcode=2660`、arm64，Info.plist 含 `NSAllowsArbitraryLoads`（门禁 ISAPI 明文 HTTP）。
 
 ### 1.3 本地生成未签名 IPA
 
