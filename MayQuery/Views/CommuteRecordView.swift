@@ -126,9 +126,6 @@ struct CommuteRecordView: View {
                         icon: "line.3.horizontal.decrease.circle"
                     )
                 }
-                Text("打卡类型：\(CommuteType.label(vm.typeFilter))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 Spacer()
             }
 
@@ -158,11 +155,6 @@ struct CommuteRecordView: View {
                 .controlSize(.small)
                 .disabled(vm.loading)
             }
-
-            Text("学生 token 可读全量人员打卡与抓拍照片；输入教职工姓名或 18 位身份证号即可查教师打卡（WX-09）。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
         .whiteCard(cornerRadius: 18, shadow: false)

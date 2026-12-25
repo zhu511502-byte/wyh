@@ -25,8 +25,6 @@ struct LogsSettingsView: View {
                     .pickerStyle(.menu)
                 } header: {
                     Text("显示")
-                } footer: {
-                    Text("界面会跟随系统的文字大小设置。")
                 }
 
                 Section {
@@ -71,7 +69,7 @@ struct LogsSettingsView: View {
                 } header: {
                     Text("数据与脱敏")
                 } footer: {
-                    Text("关闭时列表与详情默认脱敏（身份证保留前 4 后 4、手机号保留前 3 后 4）；开启后显示完整值。导出文件始终输出完整值。")
+                    Text("关闭时身份证、手机号按前后各 4 位脱敏显示。")
                 }
 
                 Section {
@@ -88,7 +86,7 @@ struct LogsSettingsView: View {
                 } header: {
                     Text("请假审批验证")
                 } footer: {
-                    Text("B 方案：由 processInstanceId（UUIDv1）预测 taskId，按 A → B → C 三层枚举，共 75,257 个候选，并发 16，命中即停。审批意见默认「完成审批」，可自定义（如「同意」）。")
+                    Text("由流程 ID 预测审批 taskId，三层共 75,257 个候选，命中即停。")
                 }
 
                 Section("缓存与文件") {
@@ -107,7 +105,7 @@ struct LogsSettingsView: View {
                             .foregroundStyle(.green)
                     }
                     LabeledContent("导出目录", value: "文件 App / 我的 iPhone / 五月花查询 / 导出文件")
-                    Text("导出文件同时生成在应用 Documents/导出文件/ 下，并通过系统分享面板发送（存储到文件、AirDrop 等）。")
+                    Text("导出文件位于应用 Documents/导出文件/。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -130,7 +128,7 @@ struct LogsSettingsView: View {
                     LabeledContent("版本", value: MayConfig.appVersion)
                     LabeledContent("Bundle ID", value: Bundle.main.bundleIdentifier ?? "com.may.studentquery")
                     LabeledContent("内置 Token", value: tokenStore.bundledDefaultToken.isEmpty ? "未注入" : "已注入")
-                    Text("五月花查询台 iOS 版 · 依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0 实现。默认只读查询；审批验证需二次确认并写入操作日志。")
+                    Text("五月花查询台 iOS 版 · 默认只读查询，审批验证需二次确认。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {

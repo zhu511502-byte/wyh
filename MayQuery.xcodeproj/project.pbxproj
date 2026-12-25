@@ -10,45 +10,52 @@
 		4D4159510000000000000013 /* sm2.c in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000012 /* sm2.c */; };
 		4D4159510000000000000016 /* sm3.c in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000015 /* sm3.c */; };
 		4D415951000000000000001A /* AccountModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000019 /* AccountModels.swift */; };
-		4D415951000000000000001C /* DataCenterModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000001B /* DataCenterModels.swift */; };
-		4D415951000000000000001E /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000001D /* JSONValue.swift */; };
-		4D4159510000000000000020 /* LeaveFormModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000001F /* LeaveFormModel.swift */; };
-		4D4159510000000000000022 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000021 /* Models.swift */; };
-		4D4159510000000000000025 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000024 /* AppSettings.swift */; };
-		4D4159510000000000000027 /* AuditLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000026 /* AuditLog.swift */; };
-		4D4159510000000000000029 /* ExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000028 /* ExportService.swift */; };
-		4D415951000000000000002B /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000002A /* KeychainStore.swift */; };
-		4D415951000000000000002D /* MayAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000002C /* MayAPI.swift */; };
-		4D415951000000000000002F /* MayConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000002E /* MayConfig.swift */; };
-		4D4159510000000000000031 /* MemoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000030 /* MemoryCache.swift */; };
-		4D4159510000000000000033 /* SecureImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000032 /* SecureImageLoader.swift */; };
-		4D4159510000000000000035 /* SM2Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000034 /* SM2Crypto.swift */; };
-		4D4159510000000000000037 /* TokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000036 /* TokenStore.swift */; };
-		4D4159510000000000000039 /* UUIDv1Candidates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000038 /* UUIDv1Candidates.swift */; };
-		4D415951000000000000003C /* DataCenterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000003B /* DataCenterViewModel.swift */; };
-		4D415951000000000000003E /* EmployeeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000003D /* EmployeeViewModel.swift */; };
-		4D4159510000000000000040 /* LeaveViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000003F /* LeaveViewModel.swift */; };
-		4D4159510000000000000042 /* StudentViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000041 /* StudentViewModel.swift */; };
-		4D4159510000000000000045 /* CommuteRecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000044 /* CommuteRecordView.swift */; };
-		4D4159510000000000000047 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000046 /* Components.swift */; };
-		4D4159510000000000000049 /* DataCenterComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000048 /* DataCenterComponents.swift */; };
-		4D415951000000000000004B /* DataCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000004A /* DataCenterView.swift */; };
-		4D415951000000000000004D /* EmployeeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000004C /* EmployeeView.swift */; };
-		4D415951000000000000004F /* InspectionReportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000004E /* InspectionReportViews.swift */; };
-		4D4159510000000000000051 /* LeaveConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000050 /* LeaveConsoleView.swift */; };
-		4D4159510000000000000053 /* LeaveDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000052 /* LeaveDetailView.swift */; };
-		4D4159510000000000000055 /* LeaveFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000054 /* LeaveFormView.swift */; };
-		4D4159510000000000000057 /* LegacyGlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000056 /* LegacyGlassComponents.swift */; };
-		4D4159510000000000000059 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000058 /* LiquidGlass.swift */; };
-		4D415951000000000000005B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000005A /* LoginView.swift */; };
-		4D415951000000000000005D /* LogsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000005C /* LogsSettingsView.swift */; };
-		4D415951000000000000005F /* MoreDataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000005E /* MoreDataView.swift */; };
-		4D4159510000000000000061 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000060 /* RootView.swift */; };
-		4D4159510000000000000063 /* StudentDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000062 /* StudentDetailView.swift */; };
-		4D4159510000000000000065 /* StudentQueryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000064 /* StudentQueryView.swift */; };
-		4D4159510000000000000067 /* TokenSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000066 /* TokenSheet.swift */; };
-		4D415951000000000000006A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000069 /* Assets.xcassets */; };
-		4D415951000000000000006D /* MayQueryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000006C /* MayQueryApp.swift */; };
+		4D415951000000000000001C /* AdminModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000001B /* AdminModels.swift */; };
+		4D415951000000000000001E /* DataCenterModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000001D /* DataCenterModels.swift */; };
+		4D4159510000000000000020 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000001F /* JSONValue.swift */; };
+		4D4159510000000000000022 /* LeaveFormModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000021 /* LeaveFormModel.swift */; };
+		4D4159510000000000000024 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000023 /* Models.swift */; };
+		4D4159510000000000000027 /* AdminAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000026 /* AdminAPI.swift */; };
+		4D4159510000000000000029 /* AdminSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000028 /* AdminSession.swift */; };
+		4D415951000000000000002B /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000002A /* AppSettings.swift */; };
+		4D415951000000000000002D /* AuditLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000002C /* AuditLog.swift */; };
+		4D415951000000000000002F /* ExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000002E /* ExportService.swift */; };
+		4D4159510000000000000031 /* HikVision.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000030 /* HikVision.swift */; };
+		4D4159510000000000000033 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000032 /* KeychainStore.swift */; };
+		4D4159510000000000000035 /* MayAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000034 /* MayAPI.swift */; };
+		4D4159510000000000000037 /* MayConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000036 /* MayConfig.swift */; };
+		4D4159510000000000000039 /* MemoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000038 /* MemoryCache.swift */; };
+		4D415951000000000000003B /* SecureImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000003A /* SecureImageLoader.swift */; };
+		4D415951000000000000003D /* SM2Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000003C /* SM2Crypto.swift */; };
+		4D415951000000000000003F /* TokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000003E /* TokenStore.swift */; };
+		4D4159510000000000000041 /* UUIDv1Candidates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000040 /* UUIDv1Candidates.swift */; };
+		4D4159510000000000000044 /* AdminViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000043 /* AdminViewModel.swift */; };
+		4D4159510000000000000046 /* DataCenterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000045 /* DataCenterViewModel.swift */; };
+		4D4159510000000000000048 /* EmployeeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000047 /* EmployeeViewModel.swift */; };
+		4D415951000000000000004A /* LeaveViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000049 /* LeaveViewModel.swift */; };
+		4D415951000000000000004C /* StudentViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000004B /* StudentViewModel.swift */; };
+		4D415951000000000000004F /* AdminBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000004E /* AdminBrowserView.swift */; };
+		4D4159510000000000000051 /* AdminLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000050 /* AdminLoginView.swift */; };
+		4D4159510000000000000053 /* CommuteRecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000052 /* CommuteRecordView.swift */; };
+		4D4159510000000000000055 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000054 /* Components.swift */; };
+		4D4159510000000000000057 /* DataCenterComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000056 /* DataCenterComponents.swift */; };
+		4D4159510000000000000059 /* DataCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000058 /* DataCenterView.swift */; };
+		4D415951000000000000005B /* EmployeeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000005A /* EmployeeView.swift */; };
+		4D415951000000000000005D /* HikAccessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000005C /* HikAccessView.swift */; };
+		4D415951000000000000005F /* InspectionReportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000005E /* InspectionReportViews.swift */; };
+		4D4159510000000000000061 /* LeaveConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000060 /* LeaveConsoleView.swift */; };
+		4D4159510000000000000063 /* LeaveDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000062 /* LeaveDetailView.swift */; };
+		4D4159510000000000000065 /* LeaveFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000064 /* LeaveFormView.swift */; };
+		4D4159510000000000000067 /* LegacyGlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000066 /* LegacyGlassComponents.swift */; };
+		4D4159510000000000000069 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000068 /* LiquidGlass.swift */; };
+		4D415951000000000000006B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000006A /* LoginView.swift */; };
+		4D415951000000000000006D /* LogsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000006C /* LogsSettingsView.swift */; };
+		4D415951000000000000006F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000006E /* RootView.swift */; };
+		4D4159510000000000000071 /* StudentDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000070 /* StudentDetailView.swift */; };
+		4D4159510000000000000073 /* StudentQueryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000072 /* StudentQueryView.swift */; };
+		4D4159510000000000000075 /* TokenSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000074 /* TokenSheet.swift */; };
+		4D4159510000000000000078 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4D4159510000000000000077 /* Assets.xcassets */; };
+		4D415951000000000000007B /* MayQueryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D415951000000000000007A /* MayQueryApp.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,47 +64,54 @@
 		4D4159510000000000000015 /* sm3.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = sm3.c; sourceTree = "<group>"; };
 		4D4159510000000000000017 /* sm3.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sm3.h; sourceTree = "<group>"; };
 		4D4159510000000000000019 /* AccountModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountModels.swift; sourceTree = "<group>"; };
-		4D415951000000000000001B /* DataCenterModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterModels.swift; sourceTree = "<group>"; };
-		4D415951000000000000001D /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
-		4D415951000000000000001F /* LeaveFormModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveFormModel.swift; sourceTree = "<group>"; };
-		4D4159510000000000000021 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		4D4159510000000000000024 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
-		4D4159510000000000000026 /* AuditLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditLog.swift; sourceTree = "<group>"; };
-		4D4159510000000000000028 /* ExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportService.swift; sourceTree = "<group>"; };
-		4D415951000000000000002A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
-		4D415951000000000000002C /* MayAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayAPI.swift; sourceTree = "<group>"; };
-		4D415951000000000000002E /* MayConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayConfig.swift; sourceTree = "<group>"; };
-		4D4159510000000000000030 /* MemoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryCache.swift; sourceTree = "<group>"; };
-		4D4159510000000000000032 /* SecureImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureImageLoader.swift; sourceTree = "<group>"; };
-		4D4159510000000000000034 /* SM2Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SM2Crypto.swift; sourceTree = "<group>"; };
-		4D4159510000000000000036 /* TokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenStore.swift; sourceTree = "<group>"; };
-		4D4159510000000000000038 /* UUIDv1Candidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UUIDv1Candidates.swift; sourceTree = "<group>"; };
-		4D415951000000000000003B /* DataCenterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterViewModel.swift; sourceTree = "<group>"; };
-		4D415951000000000000003D /* EmployeeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeViewModel.swift; sourceTree = "<group>"; };
-		4D415951000000000000003F /* LeaveViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveViewModel.swift; sourceTree = "<group>"; };
-		4D4159510000000000000041 /* StudentViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentViewModel.swift; sourceTree = "<group>"; };
-		4D4159510000000000000044 /* CommuteRecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommuteRecordView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000046 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
-		4D4159510000000000000048 /* DataCenterComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterComponents.swift; sourceTree = "<group>"; };
-		4D415951000000000000004A /* DataCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterView.swift; sourceTree = "<group>"; };
-		4D415951000000000000004C /* EmployeeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeView.swift; sourceTree = "<group>"; };
-		4D415951000000000000004E /* InspectionReportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectionReportViews.swift; sourceTree = "<group>"; };
-		4D4159510000000000000050 /* LeaveConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveConsoleView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000052 /* LeaveDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveDetailView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000054 /* LeaveFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveFormView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000056 /* LegacyGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyGlassComponents.swift; sourceTree = "<group>"; };
-		4D4159510000000000000058 /* LiquidGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlass.swift; sourceTree = "<group>"; };
-		4D415951000000000000005A /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
-		4D415951000000000000005C /* LogsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsSettingsView.swift; sourceTree = "<group>"; };
-		4D415951000000000000005E /* MoreDataView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreDataView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000060 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000062 /* StudentDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentDetailView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000064 /* StudentQueryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentQueryView.swift; sourceTree = "<group>"; };
-		4D4159510000000000000066 /* TokenSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenSheet.swift; sourceTree = "<group>"; };
-		4D4159510000000000000069 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		4D415951000000000000006B /* MayQuery-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MayQuery-Bridging-Header.h"; sourceTree = "<group>"; };
-		4D415951000000000000006C /* MayQueryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayQueryApp.swift; sourceTree = "<group>"; };
-		4D415951000000000000006F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4D415951000000000000001B /* AdminModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminModels.swift; sourceTree = "<group>"; };
+		4D415951000000000000001D /* DataCenterModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterModels.swift; sourceTree = "<group>"; };
+		4D415951000000000000001F /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
+		4D4159510000000000000021 /* LeaveFormModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveFormModel.swift; sourceTree = "<group>"; };
+		4D4159510000000000000023 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		4D4159510000000000000026 /* AdminAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminAPI.swift; sourceTree = "<group>"; };
+		4D4159510000000000000028 /* AdminSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminSession.swift; sourceTree = "<group>"; };
+		4D415951000000000000002A /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		4D415951000000000000002C /* AuditLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditLog.swift; sourceTree = "<group>"; };
+		4D415951000000000000002E /* ExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportService.swift; sourceTree = "<group>"; };
+		4D4159510000000000000030 /* HikVision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikVision.swift; sourceTree = "<group>"; };
+		4D4159510000000000000032 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		4D4159510000000000000034 /* MayAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayAPI.swift; sourceTree = "<group>"; };
+		4D4159510000000000000036 /* MayConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayConfig.swift; sourceTree = "<group>"; };
+		4D4159510000000000000038 /* MemoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryCache.swift; sourceTree = "<group>"; };
+		4D415951000000000000003A /* SecureImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureImageLoader.swift; sourceTree = "<group>"; };
+		4D415951000000000000003C /* SM2Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SM2Crypto.swift; sourceTree = "<group>"; };
+		4D415951000000000000003E /* TokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenStore.swift; sourceTree = "<group>"; };
+		4D4159510000000000000040 /* UUIDv1Candidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UUIDv1Candidates.swift; sourceTree = "<group>"; };
+		4D4159510000000000000043 /* AdminViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminViewModel.swift; sourceTree = "<group>"; };
+		4D4159510000000000000045 /* DataCenterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterViewModel.swift; sourceTree = "<group>"; };
+		4D4159510000000000000047 /* EmployeeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeViewModel.swift; sourceTree = "<group>"; };
+		4D4159510000000000000049 /* LeaveViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveViewModel.swift; sourceTree = "<group>"; };
+		4D415951000000000000004B /* StudentViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentViewModel.swift; sourceTree = "<group>"; };
+		4D415951000000000000004E /* AdminBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminBrowserView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000050 /* AdminLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminLoginView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000052 /* CommuteRecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommuteRecordView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000054 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		4D4159510000000000000056 /* DataCenterComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterComponents.swift; sourceTree = "<group>"; };
+		4D4159510000000000000058 /* DataCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataCenterView.swift; sourceTree = "<group>"; };
+		4D415951000000000000005A /* EmployeeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmployeeView.swift; sourceTree = "<group>"; };
+		4D415951000000000000005C /* HikAccessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikAccessView.swift; sourceTree = "<group>"; };
+		4D415951000000000000005E /* InspectionReportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectionReportViews.swift; sourceTree = "<group>"; };
+		4D4159510000000000000060 /* LeaveConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveConsoleView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000062 /* LeaveDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveDetailView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000064 /* LeaveFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveFormView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000066 /* LegacyGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyGlassComponents.swift; sourceTree = "<group>"; };
+		4D4159510000000000000068 /* LiquidGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlass.swift; sourceTree = "<group>"; };
+		4D415951000000000000006A /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		4D415951000000000000006C /* LogsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsSettingsView.swift; sourceTree = "<group>"; };
+		4D415951000000000000006E /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000070 /* StudentDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentDetailView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000072 /* StudentQueryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentQueryView.swift; sourceTree = "<group>"; };
+		4D4159510000000000000074 /* TokenSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenSheet.swift; sourceTree = "<group>"; };
+		4D4159510000000000000077 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4D4159510000000000000079 /* MayQuery-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MayQuery-Bridging-Header.h"; sourceTree = "<group>"; };
+		4D415951000000000000007A /* MayQueryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayQueryApp.swift; sourceTree = "<group>"; };
+		4D415951000000000000007D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		4D4159510000000000000001 /* MayQuery.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MayQuery.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -123,83 +137,90 @@
 			path = Crypto;
 			sourceTree = "<group>";
 		};
-		4D4159510000000000000023 /* Models */ = {
+		4D4159510000000000000025 /* Models */ = {
 			isa = PBXGroup;
 			children = (
 				4D4159510000000000000019 /* AccountModels.swift */,
-				4D415951000000000000001B /* DataCenterModels.swift */,
-				4D415951000000000000001D /* JSONValue.swift */,
-				4D415951000000000000001F /* LeaveFormModel.swift */,
-				4D4159510000000000000021 /* Models.swift */,
+				4D415951000000000000001B /* AdminModels.swift */,
+				4D415951000000000000001D /* DataCenterModels.swift */,
+				4D415951000000000000001F /* JSONValue.swift */,
+				4D4159510000000000000021 /* LeaveFormModel.swift */,
+				4D4159510000000000000023 /* Models.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
 		};
-		4D415951000000000000003A /* Services */ = {
+		4D4159510000000000000042 /* Services */ = {
 			isa = PBXGroup;
 			children = (
-				4D4159510000000000000024 /* AppSettings.swift */,
-				4D4159510000000000000026 /* AuditLog.swift */,
-				4D4159510000000000000028 /* ExportService.swift */,
-				4D415951000000000000002A /* KeychainStore.swift */,
-				4D415951000000000000002C /* MayAPI.swift */,
-				4D415951000000000000002E /* MayConfig.swift */,
-				4D4159510000000000000030 /* MemoryCache.swift */,
-				4D4159510000000000000032 /* SecureImageLoader.swift */,
-				4D4159510000000000000034 /* SM2Crypto.swift */,
-				4D4159510000000000000036 /* TokenStore.swift */,
-				4D4159510000000000000038 /* UUIDv1Candidates.swift */,
+				4D4159510000000000000026 /* AdminAPI.swift */,
+				4D4159510000000000000028 /* AdminSession.swift */,
+				4D415951000000000000002A /* AppSettings.swift */,
+				4D415951000000000000002C /* AuditLog.swift */,
+				4D415951000000000000002E /* ExportService.swift */,
+				4D4159510000000000000030 /* HikVision.swift */,
+				4D4159510000000000000032 /* KeychainStore.swift */,
+				4D4159510000000000000034 /* MayAPI.swift */,
+				4D4159510000000000000036 /* MayConfig.swift */,
+				4D4159510000000000000038 /* MemoryCache.swift */,
+				4D415951000000000000003A /* SecureImageLoader.swift */,
+				4D415951000000000000003C /* SM2Crypto.swift */,
+				4D415951000000000000003E /* TokenStore.swift */,
+				4D4159510000000000000040 /* UUIDv1Candidates.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
 		};
-		4D4159510000000000000043 /* ViewModels */ = {
+		4D415951000000000000004D /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
-				4D415951000000000000003B /* DataCenterViewModel.swift */,
-				4D415951000000000000003D /* EmployeeViewModel.swift */,
-				4D415951000000000000003F /* LeaveViewModel.swift */,
-				4D4159510000000000000041 /* StudentViewModel.swift */,
+				4D4159510000000000000043 /* AdminViewModel.swift */,
+				4D4159510000000000000045 /* DataCenterViewModel.swift */,
+				4D4159510000000000000047 /* EmployeeViewModel.swift */,
+				4D4159510000000000000049 /* LeaveViewModel.swift */,
+				4D415951000000000000004B /* StudentViewModel.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
 		};
-		4D4159510000000000000068 /* Views */ = {
+		4D4159510000000000000076 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				4D4159510000000000000044 /* CommuteRecordView.swift */,
-				4D4159510000000000000046 /* Components.swift */,
-				4D4159510000000000000048 /* DataCenterComponents.swift */,
-				4D415951000000000000004A /* DataCenterView.swift */,
-				4D415951000000000000004C /* EmployeeView.swift */,
-				4D415951000000000000004E /* InspectionReportViews.swift */,
-				4D4159510000000000000050 /* LeaveConsoleView.swift */,
-				4D4159510000000000000052 /* LeaveDetailView.swift */,
-				4D4159510000000000000054 /* LeaveFormView.swift */,
-				4D4159510000000000000056 /* LegacyGlassComponents.swift */,
-				4D4159510000000000000058 /* LiquidGlass.swift */,
-				4D415951000000000000005A /* LoginView.swift */,
-				4D415951000000000000005C /* LogsSettingsView.swift */,
-				4D415951000000000000005E /* MoreDataView.swift */,
-				4D4159510000000000000060 /* RootView.swift */,
-				4D4159510000000000000062 /* StudentDetailView.swift */,
-				4D4159510000000000000064 /* StudentQueryView.swift */,
-				4D4159510000000000000066 /* TokenSheet.swift */,
+				4D415951000000000000004E /* AdminBrowserView.swift */,
+				4D4159510000000000000050 /* AdminLoginView.swift */,
+				4D4159510000000000000052 /* CommuteRecordView.swift */,
+				4D4159510000000000000054 /* Components.swift */,
+				4D4159510000000000000056 /* DataCenterComponents.swift */,
+				4D4159510000000000000058 /* DataCenterView.swift */,
+				4D415951000000000000005A /* EmployeeView.swift */,
+				4D415951000000000000005C /* HikAccessView.swift */,
+				4D415951000000000000005E /* InspectionReportViews.swift */,
+				4D4159510000000000000060 /* LeaveConsoleView.swift */,
+				4D4159510000000000000062 /* LeaveDetailView.swift */,
+				4D4159510000000000000064 /* LeaveFormView.swift */,
+				4D4159510000000000000066 /* LegacyGlassComponents.swift */,
+				4D4159510000000000000068 /* LiquidGlass.swift */,
+				4D415951000000000000006A /* LoginView.swift */,
+				4D415951000000000000006C /* LogsSettingsView.swift */,
+				4D415951000000000000006E /* RootView.swift */,
+				4D4159510000000000000070 /* StudentDetailView.swift */,
+				4D4159510000000000000072 /* StudentQueryView.swift */,
+				4D4159510000000000000074 /* TokenSheet.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
 		};
-		4D415951000000000000006E /* MayQuery */ = {
+		4D415951000000000000007C /* MayQuery */ = {
 			isa = PBXGroup;
 			children = (
 				4D4159510000000000000018 /* Crypto */,
-				4D4159510000000000000023 /* Models */,
-				4D415951000000000000003A /* Services */,
-				4D4159510000000000000043 /* ViewModels */,
-				4D4159510000000000000068 /* Views */,
-				4D4159510000000000000069 /* Assets.xcassets */,
-				4D415951000000000000006B /* MayQuery-Bridging-Header.h */,
-				4D415951000000000000006C /* MayQueryApp.swift */,
+				4D4159510000000000000025 /* Models */,
+				4D4159510000000000000042 /* Services */,
+				4D415951000000000000004D /* ViewModels */,
+				4D4159510000000000000076 /* Views */,
+				4D4159510000000000000077 /* Assets.xcassets */,
+				4D4159510000000000000079 /* MayQuery-Bridging-Header.h */,
+				4D415951000000000000007A /* MayQueryApp.swift */,
 			);
 			path = MayQuery;
 			sourceTree = "<group>";
@@ -207,7 +228,7 @@
 		4D4159510000000000000004 /* Config */ = {
 			isa = PBXGroup;
 			children = (
-				4D415951000000000000006F /* Info.plist */,
+				4D415951000000000000007D /* Info.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -223,7 +244,7 @@
 		4D4159510000000000000002 = {
 			isa = PBXGroup;
 			children = (
-				4D415951000000000000006E /* MayQuery */,
+				4D415951000000000000007C /* MayQuery */,
 				4D4159510000000000000004 /* Config */,
 				4D4159510000000000000003 /* Products */,
 			);
@@ -288,7 +309,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4D415951000000000000006A,
+				4D4159510000000000000078,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -306,7 +327,7 @@
 				4D415951000000000000001E,
 				4D4159510000000000000020,
 				4D4159510000000000000022,
-				4D4159510000000000000025,
+				4D4159510000000000000024,
 				4D4159510000000000000027,
 				4D4159510000000000000029,
 				4D415951000000000000002B,
@@ -317,15 +338,15 @@
 				4D4159510000000000000035,
 				4D4159510000000000000037,
 				4D4159510000000000000039,
-				4D415951000000000000003C,
-				4D415951000000000000003E,
-				4D4159510000000000000040,
-				4D4159510000000000000042,
-				4D4159510000000000000045,
-				4D4159510000000000000047,
-				4D4159510000000000000049,
-				4D415951000000000000004B,
-				4D415951000000000000004D,
+				4D415951000000000000003B,
+				4D415951000000000000003D,
+				4D415951000000000000003F,
+				4D4159510000000000000041,
+				4D4159510000000000000044,
+				4D4159510000000000000046,
+				4D4159510000000000000048,
+				4D415951000000000000004A,
+				4D415951000000000000004C,
 				4D415951000000000000004F,
 				4D4159510000000000000051,
 				4D4159510000000000000053,
@@ -339,7 +360,14 @@
 				4D4159510000000000000063,
 				4D4159510000000000000065,
 				4D4159510000000000000067,
+				4D4159510000000000000069,
+				4D415951000000000000006B,
 				4D415951000000000000006D,
+				4D415951000000000000006F,
+				4D4159510000000000000071,
+				4D4159510000000000000073,
+				4D4159510000000000000075,
+				4D415951000000000000007B,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

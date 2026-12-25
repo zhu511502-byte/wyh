@@ -25,7 +25,7 @@ struct ClassInspectionView: View {
 
                 DataSummaryHeader(
                     title: "共 \(vm.total) 条巡课记录",
-                    subtitle: "第 \(vm.page) / \(vm.totalPages) 页 · 每页 \(vm.pageSize) 条 · 接口 getAllSubmit",
+                    subtitle: "第 \(vm.page) / \(vm.totalPages) 页 · 每页 \(vm.pageSize) 条",
                     icon: "checklist",
                     loading: vm.loading
                 )
@@ -38,7 +38,7 @@ struct ClassInspectionView: View {
                 } else if vm.rows.isEmpty {
                     EmptyStateView(
                         title: "暂无巡课记录",
-                        subtitle: "接口 classInspection/getAllSubmit 返回空数据",
+                        subtitle: "没有可显示的巡课记录",
                         icon: "checklist"
                     )
                     .padding(12)
@@ -412,7 +412,7 @@ struct CheckReportView: View {
 
                 DataSummaryHeader(
                     title: "共 \(vm.total) 条检查报告",
-                    subtitle: "第 \(vm.page) / \(vm.totalPages) 页 · 每页 \(vm.pageSize) 条 · 接口 getAllCheckReport",
+                    subtitle: "第 \(vm.page) / \(vm.totalPages) 页 · 每页 \(vm.pageSize) 条",
                     icon: "doc.text.magnifyingglass",
                     loading: vm.loading
                 )
@@ -425,7 +425,7 @@ struct CheckReportView: View {
                 } else if vm.rows.isEmpty {
                     EmptyStateView(
                         title: "暂无检查报告",
-                        subtitle: "接口 report/getAllCheckReport 返回空数据",
+                        subtitle: "没有可显示的检查报告",
                         icon: "doc.text.magnifyingglass"
                     )
                     .padding(12)

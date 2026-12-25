@@ -9,6 +9,8 @@ struct StudentQueryView: View {
 
     @State private var showToken = false
     @State private var showExportConfirm = false
+    @State private var showTodayPunch = false
+    @State private var previewItem: ImagePreviewItem?
 
     var body: some View {
         NavigationStack {
@@ -31,13 +33,17 @@ struct StudentQueryView: View {
                     )
 
                     if vm.loading && vm.rows.isEmpty {
-                        LoadingRow(text: "正在拉取全校学生考勤（每页 200 条，并发 6）…")
+                        LoadingRow(text: "正在拉取学生考勤…")
                     } else if vm.filteredRows.isEmpty {
-                        EmptyStateView(
-                            title: "没有匹配的学生",
-                            subtitle: vm.rows.isEmpty ? vm.emptyHint : "调整关键词、班级或状态筛选",
-                            icon: "person.crop.circle.badge.questionmark"
-                        )
+                        if vm.rows.isEmpty && vm.isTodaySelection {
+                            todayPunchSection
+                        } else {
+                            EmptyStateView(
+                                title: "没有匹配的学生",
+                                subtitle: vm.rows.isEmpty ? vm.emptyHint : "调整关键词、班级或状态筛选",
+                                icon: "person.crop.circle.badge.questionmark"
+                            )
+                        }
                     } else {
                         ForEach(vm.pagedNumbered) { numbered in
                             NavigationLink {
@@ -67,6 +73,9 @@ struct StudentQueryView: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable {
                 await vm.load(refresh: true)
+                if vm.rows.isEmpty && vm.isTodaySelection {
+                    await vm.loadTodayPunches(force: true)
+                }
             }
             .sheet(isPresented: $showToken) {
                 TokenSheet {
@@ -113,13 +122,31 @@ struct StudentQueryView: View {
             }
             .task {
                 await vm.boot()
+                if vm.rows.isEmpty && vm.isTodaySelection {
+                    await vm.loadTodayPunches()
+                }
             }
             .onChange(of: vm.selectedDate) { _ in
-                Task { await vm.load(refresh: false) }
+                Task {
+                    await vm.load(refresh: false)
+                    if vm.rows.isEmpty && vm.isTodaySelection {
+                        await vm.loadTodayPunches(force: true)
+                    }
+                }
             }
             .onChange(of: tokenStore.token) { _ in
                 vm.clear()
                 Task { await vm.load(refresh: false) }
+            }
+            .sheet(isPresented: $showTodayPunch) {
+                NavigationStack {
+                    CommuteRecordView()
+                }
+            }
+            .fullScreenCover(item: $previewItem) { item in
+                FullscreenImageView(urlString: item.url) {
+                    previewItem = nil
+                }
             }
             .sheet(isPresented: $vm.showShare) {
                 if let url = vm.exportURL {
@@ -135,6 +162,63 @@ struct StudentQueryView: View {
                 }
             } message: {
                 Text("将导出当前筛选后的 \(vm.filteredRows.count) 名学生，生成 29 列 TSV（UTF-8 带 BOM），文件名 学生考勤归寝-\(vm.dateString).txt。文件包含完整身份证号等敏感信息，请妥善保管。")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var todayPunchSection: some View {
+        VStack(spacing: 12) {
+            EmptyStateView(
+                title: "今日汇总尚未生成",
+                subtitle: "先按实时打卡显示",
+                icon: "person.crop.rectangle.stack"
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .whiteCard(cornerRadius: 18, shadow: false)
+
+            if vm.todayPunchLoading {
+                LoadingRow(text: "正在读取今日实时打卡…")
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .whiteCard(cornerRadius: 18, shadow: false)
+            } else if let message = vm.todayPunchError {
+                ErrorBanner(message: message, onRetry: {
+                    Task { await vm.loadTodayPunches(force: true) }
+                })
+            } else if vm.todayPunches.isEmpty {
+                Text("今日暂无打卡记录")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 2)
+            } else {
+                HStack(spacing: 6) {
+                    Text("今日实时打卡")
+                        .font(.subheadline.weight(.semibold))
+                    Text("\(vm.todayPunches.count) 人")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("全部记录") { showTodayPunch = true }
+                        .font(.caption.weight(.semibold))
+                }
+                .padding(.horizontal, 2)
+
+                ForEach(vm.todayPunches.prefix(30)) { person in
+                    TodayPunchCard(person: person, showFull: settings.showFullPII) { url in
+                        previewItem = ImagePreviewItem(url: url)
+                    }
+                }
+
+                if vm.todayPunchTruncated || vm.todayPunches.count > 30 {
+                    Text(vm.todayPunchTruncated ? "打卡较多，已聚合 \(vm.todayPunches.count) 人" : "仅显示最近 30 人")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 2)
+                }
             }
         }
     }
@@ -291,5 +375,62 @@ struct StudentRowCard: View {
             return "\(admin) · 教学班 \(teaching)"
         }
         return admin.isEmpty ? "班级未知" : admin
+    }
+}
+
+/// 今日实时打卡聚合卡片（按人）。
+struct TodayPunchCard: View {
+    let person: TodayPunchPerson
+    let showFull: Bool
+    let onPreview: (String) -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            if !person.photoURL.isEmpty {
+                Button {
+                    onPreview(person.photoURL)
+                } label: {
+                    SecureImageView(urlString: person.photoURL, size: CGSize(width: 54, height: 54))
+                }
+                .buttonStyle(.plain)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(person.name)
+                        .font(.subheadline.weight(.semibold))
+                    StatusBadge(text: "\(person.count) 次", color: .indigo)
+                    Spacer(minLength: 0)
+                }
+
+                Text(showFull ? person.certNo : PII.idCard(person.certNo))
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.secondary)
+
+                Text(person.typeSummary)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                HStack(spacing: 8) {
+                    Text(timeRange)
+                    if !person.device.isEmpty {
+                        Text(person.device)
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .whiteCard(cornerRadius: 14, shadow: false)
+    }
+
+    private var timeRange: String {
+        let first = person.firstTime.isEmpty ? "—" : String(person.firstTime.suffix(8))
+        let last = person.lastTime.isEmpty ? "—" : String(person.lastTime.suffix(8))
+        return first == last ? last : "\(first) ~ \(last)"
     }
 }

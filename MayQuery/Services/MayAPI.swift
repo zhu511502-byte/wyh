@@ -437,6 +437,52 @@ actor MayAPI {
         return extractPage(data).total
     }
 
+    /// 当日实时打卡批量拉取（服务端汇总生成前，用于学生页回填）：并发拉取多页，最多 maxPages 页。
+    func fetchCommuteBulk(
+        date: String,
+        maxPages: Int = 80,
+        size: Int = 100,
+        token: String
+    ) async throws -> (items: [CommuteRecord], total: Int, truncated: Bool) {
+        let baseQuery: [String: String] = [
+            "orgCode": "WYHJSXY",
+            "startTime": "\(date) 00:00:00",
+            "endTime": "\(date) 23:59:59"
+        ]
+        var firstQuery = baseQuery
+        firstQuery["current"] = "1"
+        firstQuery["size"] = "\(size)"
+        let firstData = try await request(
+            method: "GET",
+            path: "/may/attendance/app/commuteRecord/myRecordPage",
+            query: firstQuery,
+            token: token
+        )
+        let firstPage = extractPage(firstData)
+        var items = firstPage.records.compactMap { CommuteRecord(json: $0) }
+        let total = firstPage.total
+        let limit = min(max(1, firstPage.pages), maxPages)
+        if limit > 1 {
+            let tokenValue = token
+            let rest = try await fetchPages(from: 2, to: limit, concurrency: 6) { current in
+                var query = baseQuery
+                query["current"] = "\(current)"
+                query["size"] = "\(size)"
+                let data = try await self.request(
+                    method: "GET",
+                    path: "/may/attendance/app/commuteRecord/myRecordPage",
+                    query: query,
+                    token: tokenValue
+                )
+                return await self.extractPage(data).records
+            }
+            for pageRecords in rest {
+                items.append(contentsOf: pageRecords.compactMap { CommuteRecord(json: $0) })
+            }
+        }
+        return (items, total, firstPage.pages > limit)
+    }
+
     /// WX-10：巡课记录列表（每页 20 条，服务端分页）。
     func fetchClassInspections(page: Int, size: Int = 20, token: String) async throws -> PagedResult<ClassInspectionRecord> {
         let data = try await request(

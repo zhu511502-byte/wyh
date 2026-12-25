@@ -7,6 +7,72 @@ struct NumberedStudent: Identifiable {
     var id: String { row.id }
 }
 
+/// 今日实时打卡按人聚合（服务端当日汇总生成前的回填数据）。
+struct TodayPunchPerson: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let certNo: String
+    let count: Int
+    let typeSummary: String
+    let firstTime: String
+    let lastTime: String
+    let device: String
+    let photoURL: String
+}
+
+/// 今日实时打卡按人聚合（与视图模型分离，便于复用与测试）。
+enum TodayPunchAggregator {
+    struct PunchBucket {
+        var name: String
+        var certNo: String
+        var types: [String: Int] = [:]
+        var first: String = ""
+        var last: String = ""
+        var device: String = ""
+        var photo: String = ""
+        var count: Int = 0
+    }
+
+    static func aggregate(_ records: [CommuteRecord]) -> [TodayPunchPerson] {
+        var buckets: [String: PunchBucket] = [:]
+        var order: [String] = []
+        for record in records {
+            let key = record.certNo.isEmpty ? record.personName : record.certNo
+            guard !key.isEmpty else { continue }
+            var bucket = buckets[key] ?? PunchBucket(name: record.personName, certNo: record.certNo)
+            if bucket.name.isEmpty { bucket.name = record.personName }
+            bucket.count += 1
+            bucket.types[record.type, default: 0] += 1
+            if bucket.first.isEmpty || record.eventTime < bucket.first { bucket.first = record.eventTime }
+            if bucket.last.isEmpty || record.eventTime > bucket.last { bucket.last = record.eventTime }
+            if !record.deviceName.isEmpty { bucket.device = record.deviceName }
+            if !record.url.isEmpty { bucket.photo = record.url }
+            if buckets[key] == nil { order.append(key) }
+            buckets[key] = bucket
+        }
+        let persons: [TodayPunchPerson] = order.compactMap { key in
+            guard let bucket = buckets[key] else { return nil }
+            let summary = bucket.types
+                .sorted { $0.value > $1.value }
+                .prefix(3)
+                .map { "\(CommuteType.label($0.key))×\($0.value)" }
+                .joined(separator: " · ")
+            return TodayPunchPerson(
+                id: key,
+                name: bucket.name.isEmpty ? "未知姓名" : bucket.name,
+                certNo: bucket.certNo,
+                count: bucket.count,
+                typeSummary: summary,
+                firstTime: bucket.first,
+                lastTime: bucket.last,
+                device: bucket.device,
+                photoURL: bucket.photo
+            )
+        }
+        return persons.sorted { $0.lastTime > $1.lastTime }
+    }
+}
+
 @MainActor
 final class StudentViewModel: ObservableObject {
     @Published var rows: [StudentDayRecord] = []
@@ -25,6 +91,11 @@ final class StudentViewModel: ObservableObject {
     @Published var exportURL: URL?
     @Published var showShare = false
     @Published var exporting = false
+    @Published var todayPunches: [TodayPunchPerson] = []
+    @Published var todayPunchLoading = false
+    @Published var todayPunchTruncated = false
+    @Published var todayPunchError: String?
+    private var todayPunchDate = ""
 
     let pageSize = 50
     private var loadedDate = ""
@@ -32,10 +103,14 @@ final class StudentViewModel: ObservableObject {
 
     var dateString: String { MayConfig.dateString(selectedDate) }
 
-    /// 当天列表为空时的提示：服务端按考勤记录生成当日汇总，生成完成前查询当天会返回 0 条。
+    var isTodaySelection: Bool {
+        Calendar.current.isDateInToday(selectedDate)
+    }
+
+    /// 当天列表为空时的提示。
     var emptyHint: String {
-        if Calendar.current.isDateInToday(selectedDate) {
-            return "今日考勤汇总由服务端按考勤记录生成，上午可能尚未生成（0 条）；生成后下拉刷新即可，通常中午前后出现数据"
+        if isTodaySelection {
+            return "今日汇总尚未生成，已用实时打卡回填"
         }
         return "点击右上角刷新按钮拉取当日数据"
     }
@@ -198,6 +273,34 @@ final class StudentViewModel: ObservableObject {
         }
     }
 
+    /// 今日汇总为空时，用打卡识别记录按人聚合，避免上午整页空白。
+    func loadTodayPunches(force: Bool = false) async {
+        guard isTodaySelection else { return }
+        let date = dateString
+        if !force, todayPunchDate == date, !todayPunches.isEmpty { return }
+        let token = TokenStore.shared.effectiveToken
+        guard !token.isEmpty else { return }
+        todayPunchLoading = true
+        todayPunchError = nil
+        do {
+            let result = try await MayAPI.shared.fetchCommuteBulk(date: date, token: token)
+            guard date == dateString else {
+                todayPunchLoading = false
+                return
+            }
+            todayPunches = TodayPunchAggregator.aggregate(result.items)
+            todayPunchTruncated = result.truncated
+            todayPunchDate = date
+            todayPunchLoading = false
+        } catch let error as APIError {
+            todayPunchError = error.errorDescription ?? "读取实时打卡失败"
+            todayPunchLoading = false
+        } catch {
+            todayPunchError = error.localizedDescription
+            todayPunchLoading = false
+        }
+    }
+
     func clear() {
         rows = []
         classes = []
@@ -205,5 +308,8 @@ final class StudentViewModel: ObservableObject {
         detailCache = [:]
         errorMessage = nil
         page = 1
+        todayPunches = []
+        todayPunchDate = ""
+        todayPunchError = nil
     }
 }

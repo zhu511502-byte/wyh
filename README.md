@@ -2,7 +2,7 @@
 
 依据 `../智慧五月花-漏洞详细报告与软件化开发规格.md`（v1.0）与 `../B方案-UUIDv1预测审批绕过-详细文档.md`（2026-12-22 更新）实现的 iOS 原生应用（SwiftUI），提供 **Xcode 工程 + 一键生成 IPA 脚本 + GitHub Actions 云构建**。
 
-> 2026-12-22 更新：新增「数据」Tab，接入文档第 11 节（WX-09 打卡记录与抓拍照片、WX-10 巡课/检查报告）及 11.8 / 11.10 补充元数据；学生页卡片改为白底；当天考勤为空的提示与说明见 4.9 与 Q8。
+> 2026-12-25 更新：数据页精简为「打卡识别记录 / 巡课记录 / 检查报告 / 别人操行分」四项，冗余的流程定义、公司配置、订阅模板、班级清单、通知招聘、月度分布等页面已删除；新增管理后台（39 个只读数据集 + 别人操行分）与海康门禁人员类型工具（查询 / 修改 userType / 事件核对，改前自动备份）；学生页当天汇总为空时自动用实时打卡按人聚合回填；清理界面上的接口名与长段灰字说明。详见 4.8–4.11。
 
 | 项 | 值 |
 |---|---|
@@ -88,7 +88,8 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ JSONValue.swift                  # 通用 JSON 值、扁平化、类型兼容
 │  │  ├─ Models.swift                     # 学生/课程/归寝/教职工/请假模型
 │  │  ├─ LeaveFormModel.swift             # getFormDetail formList 解析（字段/选项/附件/图标）
-│  │  ├─ DataCenterModels.swift           # WX-09 打卡、WX-10 巡课/检查报告、11.8 元数据模型与图片 URL 解析
+│  │  ├─ DataCenterModels.swift           # 打卡记录、巡课/检查报告模型与图片 URL 解析
+│  │  ├─ AdminModels.swift                # 管理后台数据集注册表（39 个）、筛选/列定义、枚举中文名
 │  │  └─ AccountModels.swift              # LoginUser / LoginResult / SavedAccount
 │  ├─ Services/
 │  │  ├─ MayConfig.swift                  # 基础地址、白名单、PII 脱敏、日期格式
@@ -101,22 +102,28 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ AuditLog.swift                   # 脱敏操作日志（Documents/audit_log.json）
 │  │  ├─ ExportService.swift              # 29 列学生 TSV、7 列教职工 TSV（UTF-8 BOM）
 │  │  ├─ SecureImageLoader.swift          # 图片白名单下载 + 缩略图/全屏查看
+│  │  ├─ AdminAPI.swift                   # 管理后台只读接口（验证码登录、分页、详情，token 头）
+│  │  ├─ AdminSession.swift               # 后台登录态（Keychain token、账号、记住密码）
+│  │  ├─ HikVision.swift                  # 海康 ISAPI：Digest 认证、人员查询/修改回读/事件、改前备份
 │  │  └─ UUIDv1Candidates.swift           # B 方案 UUIDv1 三层候选（A 191 / B 13,370 / C 61,696）
 │  ├─ ViewModels/
-│  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出、当日为空提示
+│  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出、今日实时打卡聚合
 │  │  ├─ EmployeeViewModel.swift          # 教职工查询、搜索、分页、导出
 │  │  ├─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 16 三层候选探测
+│  │  ├─ AdminViewModel.swift             # 后台通用分页模型（筛选参数、防串页）、详情加载
 │  │  └─ DataCenterViewModel.swift        # 打卡/巡课/检查分页列表、通用加载模型（防串页）
 │  ├─ Views/
 │  │  ├─ RootView.swift                   # 五个 Tab（学生/教职工/请假/数据/设置）+ 系统原生 TabView 底栏（iOS 27 Liquid Glass）
-│  │  ├─ StudentQueryView.swift           # 学生页（液态玻璃背景 + 白底卡片）：筛选栏、统计卡、学生行卡、分页
+│  │  ├─ StudentQueryView.swift           # 学生页（液态玻璃背景 + 白底卡片）：筛选、统计、学生行卡、今日实时打卡
 │  │  ├─ StudentDetailView.swift          # 学生详情（白底卡片）：名片区、统计卡、课程考勤、归寝、照片预览
 │  │  ├─ LegacyGlassComponents.swift      # 学生页白底卡片组件：whiteCard / CardView / StatCard / FilterChip / PaginationBar
 │  │  ├─ LiquidGlass.swift                # Liquid Glass 背景与 glassSurface / 按钮样式（iOS 26+ 走原生 glassEffect）
-│  │  ├─ DataCenterView.swift             # 数据中心入口：WX-09 / WX-10 / 11.8 补充数据导航
+│  │  ├─ DataCenterView.swift             # 数据中心入口：打卡 / 巡课 / 检查报告 / 别人操行分 / 管理后台
 │  │  ├─ CommuteRecordView.swift          # WX-09 打卡识别记录：日期/类型/姓名或证件号筛选、服务端分页、抓拍照片
 │  │  ├─ InspectionReportViews.swift      # WX-10 巡课记录 / 检查报告：列表、详情 Sheet、照片全屏预览
-│  │  ├─ MoreDataView.swift               # 11.8 补充数据子页：流程定义、操行分、公司配置、模板、班级、班级考勤统计、通知招聘、月度分布
+│  │  ├─ AdminBrowserView.swift           # 管理后台数据目录、通用数据集列表/详情、操行分明细
+│  │  ├─ AdminLoginView.swift             # 后台登录：图形验证码 + SM2 口令，或手动 token
+│  │  ├─ HikAccessView.swift              # 门禁人员类型：设备连接、人员查询、类型修改、事件核对
 │  │  ├─ DataCenterComponents.swift       # 数据中心通用组件：白卡、ServerPager、DataPhotoRow、MetadataListView
 │  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出（原生 List）
 │  │  ├─ LeaveConsoleView.swift           # 分段筛选 + 我发起的流程列表
@@ -170,9 +177,12 @@ node scripts/gen_xcodeproj.js
 | FR-13 审计日志 | 每次接口请求记录方法、路径、耗时、业务码/HTTP 状态、脱敏消息；审批验证记录命中/未命中/取消；日志页展示并可清空；不记录 token/PII |
 | FR-14 缓存与刷新 | TTL：学生 180s、课程/归寝 60s、班级 600s、教职工 300s、流程 30s；下拉刷新与刷新按钮强制更新；设置页清空内存缓存 |
 | FR-15 设置 | 版本、Bundle ID、服务地址、Token 来源、接口检查、清缓存、清日志、导出目录说明 |
-| FR-16 数据中心 · WX-09 打卡记录 | 「数据」Tab → 打卡识别记录：`commuteRecord/myRecordPage`，日期选择 + 7 种打卡类型 + 姓名 / 18 位身份证号筛选；服务端分页每页 100 条；卡片显示姓名、类型徽标、时间、脱敏证件号、设备/通道与 58×58 抓拍缩略图（点击全屏）；输入教职工姓名或身份证号可查教师打卡；字段解析兼容 `url`、`certNo`、`personName`、`type`、`deviceName`、`channelName` |
-| FR-17 数据中心 · WX-10 巡课与检查报告 | 「数据」Tab → 巡课记录：`classInspection/getAllSubmit`（每页 20 条）展示课程/班级/节次、教师/巡课人、应到/实到/请假/缺勤/睡觉、出勤率、7 项课堂评分、巡课照片；「检查报告」：`report/getAllCheckReport`（每页 20 条）展示类型/状态、位置、问题、意见、责任人、现场照片与整改照片；两者均可点击「查看详情」经 `classInspection/detail` / `report/getCheckReportById` 拉取完整详情并全屏查看照片 |
-| FR-18 数据中心 · 11.8 / 11.10 补充数据 | 流程定义（`getProcessGroups` + `getProcessByGroup`，学生组 3 + 员工组 9）、学期与本人操行分（`getTermOptions` / `termScore` / `termDeduct`，只读）、操行分规则（`studentBehaviorRule/list` 52 条）、检查报告类型（`type/list`）、公司/客户配置（`companyConfig/page` 全量分页）、订阅消息模板（`templateList` + `countList` 合并剩余次数）、班级/教学班清单（`class/getAllClass` 107 + `classPageSelector` 127）、班级考勤统计（`getClassStats?className=` / `getTeachingClassStats?teachingClassId=`：应到人数、请假人数、院系、年级）、通知与附件（HTML 清理 + OSS 附件链接）、招聘记录（`student/client/recruit/list`）、打卡月度分布（近 5 个月 + 全时段 total）；操行分修改按文档 11.9 / 12 保持搁置，无写入入口 |
+| FR-16 数据中心 · 打卡识别记录 | 「数据」Tab → 打卡识别记录：`commuteRecord/myRecordPage`，日期 + 7 种打卡类型 + 姓名 / 18 位身份证号筛选；服务端分页每页 100 条；卡片显示姓名、类型徽标、时间、脱敏证件号、设备/通道与抓拍缩略图（点击全屏）；输入教职工姓名或身份证号即可查教师打卡 |
+| FR-17 数据中心 · 巡课与检查报告 | 巡课记录 `classInspection/getAllSubmit`（20 条/页）+ `classInspection/detail?id=`；检查报告 `report/getAllCheckReport`（20 条/页）+ `report/getCheckReportById?id=`；列表 → 详情 Sheet → 照片全屏 |
+| FR-18 别人操行分 | 「数据」→「别人操行分」：后台操行分总表 `/may/studentbehavior/page`（按姓名 / 班级筛选，服务端分页），点行进入「本人在当前学期的操行分 + 加扣分明细」`/may/studentbehaviordeduct/page?userId=`（原因、分值、类型、来源、时间、照片） |
+| FR-19 管理后台数据 | 「数据」→「后台数据查询」：管理员账号（图形验证码 + SM2）登录后按 6 个分组浏览 39 个数据集（详见 4.10），每页 20–50 条服务端分页，详情接口有的拉 `detail?id=`，全部只读 |
+| FR-20 门禁人员类型 | 「数据」→「门禁人员类型」：海康 ISAPI（Digest）连接两台出口门禁，读设备信息 / 远程核验配置 / 人员总数，按姓名或工号查人员，修改 `userType`（改前自动备份完整记录、二次确认、提交后回读校验），并按人员查最近刷卡事件（对比是否出现 `remoteCheckResult`） |
+| FR-21 今日实时打卡回填 | 学生页当天汇总为空时，用 `commuteRecord/myRecordPage` 并发拉取当日打卡、按人聚合（姓名、次数、类型分布、首末时间、设备、抓拍），显示「今日实时打卡」并可跳转全部记录（详见 4.9） |
 
 视觉：学生页保留液态玻璃光斑背景，卡片（筛选栏、统计卡、学生行卡、分页条、详情卡片）统一改为**白底**（`whiteCard`：白色圆角 + 细描边 + 轻阴影，卡片内容固定浅色语义，深色模式下同样可读），主色 `#1D4ED8`；数据中心使用白底卡片 + 服务端分页；其余页原生简洁风格主色 `.indigo`；底栏为系统原生 TabView（五 Tab：学生 / 教职工 / 请假 / 数据 / 设置；iOS 27 上为官方 Liquid Glass 悬浮底栏），适配 iPhone / iPad 竖横屏。
 
@@ -265,7 +275,7 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 ### 4.7 界面：学生液态玻璃背景 + 白底卡片 + 其余原生简洁 + iOS 27 原生液态玻璃底栏
 
 - **学生页（白底卡片版）**：保留 `LiquidGlassBackground` 光斑背景与 `CardView`/`StatCard`/`FilterChip`/`StudentRowCard`/`PaginationBar` 结构；按使用要求，**所有卡片数据区改为白底**——新增 `whiteCard(cornerRadius:shadow:)` 修饰器（`Color.mayCard = Color.white`、`Color.black.opacity(0.06)` 细描边、轻阴影），并强制卡片内容使用浅色语义（`.environment(\.colorScheme, .light)`），保证深色模式外观下白底卡片上的文字依然清晰；筛选栏（日期 + 班级/状态菜单）、6 个统计卡（筛选人数、正常/迟到/请假/缺卡节次、迟到分钟）、学生行卡（序号、姓名、脱敏身份证、班级、节次统计与状态徽标）、分页条及学生详情页的名片区/9 个统计卡/课程考勤卡/归寝卡统一白底。外层的 `LiquidGlassBackground` 光斑背景与 `FilterChip` 仍保持液态玻璃质感。
-- **当天列表为空提示**：`StudentViewModel.emptyHint` 在选中日期为今天且 `rows.isEmpty` 时显示“今日考勤汇总由服务端按考勤记录生成，上午可能尚未生成（0 条）；生成后下拉刷新即可，通常中午前后出现数据”；非今天仍提示点击刷新拉取当日数据。
+- **当天列表为空提示**：选中今天且 `rows.isEmpty` 时，页面先显示“今日汇总尚未生成”，随后自动用实时打卡按人聚合填充（4.9）；非今天仍提示点击刷新拉取当日数据。
 - **教职工 / 请假 / 设置 / 登录 / 账号管理**：沿用 `MayQueryPreview` 的原生简洁风格——`List` + `.listStyle(.insetGrouped)` / `Form`、大标题、`.searchable`、`.segmented` 筛选、`PreviewRow` + `StatusText`、空态 `PlaceholderRow`、`CopyValueRow`、`.borderedProminent` 主按钮、`.swipeActions` 左滑删除；主色 `.indigo`（AccentColor `#5856D6`），设置页「外观」支持跟随系统 / 浅色 / 深色。
 - **请假详情的请假表单（美化）**：`LeaveFormParser` 解析 `getFormDetail.formList`（label/name/title、type、props.value、props.options、附件、HTML 清理、隐藏字段过滤），`LeaveFormFieldRow` 按值长度自动选择：
   - 短值：原生 `LabeledContent` 两列布局（图标 + 字段名 / 右对齐值，可长按选择）；
@@ -275,29 +285,35 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 - **iOS 27 原生官方液态玻璃底栏**：`RootView` 使用系统 `TabView` 标准 tab（五 Tab：`学生 / 教职工 / 请假 / 数据 / 设置`），不绘制自定义底栏背景；GitHub Actions 使用 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.5 SDK）。以 iOS 26+ SDK 构建后，应用在 iOS 26/27 上由系统自动呈现官方 Liquid Glass 悬浮玻璃底栏，并通过 `tabBarMinimizeBehavior(.onScrollDown)` 支持下滑收起（`#if compiler(>=6.2)` + `if #available(iOS 26.0, *)`，旧系统自动回退经典底栏）。工程部署目标保持 iOS 16.0。仓库改为公开后曾试用 `xcode-27` 标签，但该运行器队列 6 分钟未分配（取消），因此继续使用已验证可用的 `macos-26-intel`；若后续在公开仓库配置了 `xcode-27` larger runner，只需把 `runs-on` 改回 `xcode-27` 即可切换。
 - **云构建**：`.github/workflows/unsigned-ipa.yml` 使用 `runs-on: macos-26-intel`（Xcode 26.6 + iOS 26.5 SDK），其余步骤不变。
 
-### 4.8 数据中心（文档第 11 节新增数据）
+### 4.8 数据中心（精简为四项）
 
-- **入口**：第五个 Tab「数据」（`DataCenterView`），分组列出 WX-09、WX-10 与 11.8 / 11.10 补充数据；全部为只读 `GET` 请求，沿用 `MayAPI` 的 token、超时、重试、审计日志与图片白名单（`jxfwlvroad1.oss-cn-chengdu.aliyuncs.com`）。
-- **WX-09 打卡识别记录**（`CommuteRecordView`）：
-  - `GET /may/attendance/app/commuteRecord/myRecordPage`，参数 `current/size=100/orgCode=WYHJSXY/startTime/endTime`，可选 `type`、`personName` 或 `certNo`；日期选择生成 `YYYY-MM-DD 00:00:00` ~ `23:59:59`。
-  - 搜索框输入姓名走 `personName`，输入 15 位以上数字/`X` 走 `certNo`；输入教职工姓名或 18 位身份证号即可查教师打卡与抓拍照片。
-  - 类型映射（与小程序 `pages/punchRecord/index.js` 一致）：`IN` 入校、`OUT` 离校、`ON_CLASS` 上课考勤、`ON_DORMITORY` 寝室考勤、`ON_WORK` 上班考勤、`CANTEEN_DINING` 员工食堂用餐、`STUDENT_CANTEEN_DINING` 团结食堂学生用餐。
-  - 服务端分页（每页 100 条，显示总数/页数，上一页/下一页）；卡片展示姓名、类型徽标、`eventTime`、脱敏 `certNo`、`deviceName`/`channelName`、`url` 抓拍缩略图（58×58，点击全屏，`url` 为空显示“无抓拍照片”）。
-- **WX-10 巡课与检查报告**（`InspectionReportViews`）：
-  - 巡课记录：`classInspection/getAllSubmit`（每页 20 条）与 `classInspection/detail?id=`；卡片展示课程、教学班/节次、教师/巡课人、时间、院系，应到/实到/请假/缺勤/睡觉、出勤率、7 项评分（课前规范/课堂礼仪/教师规范/普通话/课堂纪律/手机管控/教室卫生）与 `photoUrl` 照片；点击“查看详情”弹出 Sheet 拉取完整详情。
-  - 检查报告：`report/getAllCheckReport`（每页 20 条）与 `report/getCheckReportById?id=`；卡片展示类型、状态徽标、位置、问题、整改意见、上报人/责任人、上报时间、`photoUrl` 与 `processingPhotoUrl`；详情 Sheet 展示处理选项、报告 ID 等完整字段。
-  - 照片支持多 URL（逗号/换行/JSON 数组）解析，缩略图点击全屏预览。
-- **11.8 / 11.10 补充数据**（`MoreDataView`）：
-  - 流程定义：`process/getProcessGroups` + `process/getProcessByGroup?groupId=&tenantId=wyh_jsxy`，按分组展示名称、`flowId`、`uniqueId`、`processType`（学生组 3 个流程、员工组 9 个流程）。
-  - 学期与本人操行分：`studentBehavior/getTermOptions` → `termScore?term=` + `termDeduct?term=`，展示当前学期、本人操行分、扣分明细数量与学籍信息；操行分规则 `studentBehaviorRule/list`（52 条，加分/扣分、分值、描述、启用状态）。
-  - 检查报告类型 `type/list`；公司/客户配置 `companyConfig/page`（自动翻页全量）；订阅消息模板 `wxMaSubscribe/templateList` + `wxMaSubscribe/countList`（按 `templateId` 合并 `remainCount`）；班级清单 `class/getAllClass`（行政班 107）与 `coursePatrol/classPageSelector`（教学班 127，复用 `fetchClasses` 缓存）；班级考勤统计 `classInspection/getClassStats?className=` 与 `getTeachingClassStats?teachingClassId=`（展示 shouldAttend / leaveCount / deptName / grade）；通知 `notice/getNoticeList`（正文去 HTML、附件链接）与招聘 `student/client/recruit/list`（岗位、单位、薪资、人数、联系方式、要求、附件）；打卡月度分布（近 5 个月 + 全时段，调用 `commuteRecord/myRecordPage` 读取 `total`）。
-  - **只读与搁置**：操行分修改 `studentBehaviorChange/apply` 及一切写入接口按文档 11.9 / 12 保持搁置，App 中不提供入口，代码未接入任何新增写接口；`file/uploadPolicy`（OSS 直传凭据）与需要 `id` 且当前账号无数据的 `commuter/card` 未接入，11.10 的教师专属 `studentBehaviorChange/myPage` / `detail` 未接入。
+- **入口**：第五个 Tab「数据」（`DataCenterView`），只保留打卡识别记录、巡课记录、检查报告、别人操行分，另设「管理后台」（4.10）与「门禁人员类型」（4.11）两个工具入口。文档 11.8 / 11.10 的流程定义、公司配置、订阅模板、班级清单、通知招聘、月度分布等页面已删除（`MoreDataView` 不再存在）。
+- **打卡识别记录**（`CommuteRecordView`）：`GET /may/attendance/app/commuteRecord/myRecordPage`，`current/size=100/orgCode=WYHJSXY/startTime/endTime`，可选 `type`、`personName` 或 `certNo`；类型映射 `IN` 入校、`OUT` 离校、`ON_CLASS` 上课考勤、`ON_DORMITORY` 寝室考勤、`ON_WORK` 上班考勤、`CANTEEN_DINING` 员工食堂、`STUDENT_CANTEEN_DINING` 学生食堂；服务端分页，抓拍缩略图点击全屏。
+- **巡课与检查报告**（`InspectionReportViews`）：巡课 `classInspection/getAllSubmit` + `detail?id=`（课程、班级/节次、教师/巡课人、应到/实到/请假/缺勤/睡觉、出勤率、7 项评分、照片）；检查报告 `report/getAllCheckReport` + `getCheckReportById?id=`（类型、状态、位置、问题、整改意见、责任人、现场与整改照片）。照片支持多 URL（逗号/换行/JSON 数组）解析。
+- **别人操行分**：走管理后台接口（4.10），需要管理员登录；入口在数据页，列表按姓名 / 班级筛选，点行看该生学期操行分与加扣分明细。
 
-### 4.9 为什么有时当天数据上午为空、中午前后才有？
+### 4.9 今日实时打卡回填（解决“上午 0 条、中午才有”）
 
-- **原因在服务端数据生成时机，客户端日期/时区/缓存逻辑正常**：学生页按所选日期请求 `POST /may/attendance/app/student/page`，`startDate=endDate=当天`（`MayConfig.dateString` 使用设备本地时区，当前为 Asia/Shanghai）。该接口返回的是**服务端已生成的学生当日考勤汇总**，由当天考勤记录汇总产生；清晨/上午汇总尚未生成或尚无考勤记录时，服务端返回 `total=0`，因此列表一条都没有；中午前后各节次考勤数据产生并汇总后，同一日期请求即可返回全校数千条记录。
-- **本机复测（2026-12-22 15:05 左右，学生 token）**：`student/page` 当天 `total=3593`、前一天 `3610`、2026-12-20 `203`；无日期过滤 `total=316699`；未来日期 `2026-12-23` 返回 `total=0`。说明接口按日期返回已生成的汇总，空结果不是 App 丢数据或本地缓存问题（缓存 TTL 180s，右上角刷新 / 下拉刷新都会跳过缓存强制请求）。
-- **客户端处理**：今日且 `rows.isEmpty` 时在学生页空态展示上述说明，提示用户中午前后下拉刷新；不自动高频轮询以避免无意义请求。
+- **空的原因在服务端生成时机**：学生页请求 `POST /may/attendance/app/student/page`（`startDate=endDate=当天`），返回的是服务端按当天考勤记录生成的「学生当日考勤汇总」；清晨/上午汇总尚未生成时服务端返回 `total=0`。实测（2026-12-22 15:05）：当天 `3593`、前一天 `3610`、未来日期 `0`。
+- **客户端回填**：选中今天且汇总为空时，`StudentViewModel.loadTodayPunches` 调用 `MayAPI.fetchCommuteBulk`（`commuteRecord/myRecordPage`，每页 100 条、并发 6、最多 80 页），按 `certNo`（空则姓名）聚合为「今日实时打卡」卡片：姓名、打卡次数、类型分布（Top 3）、首末时间、设备、抓拍缩略图；最多展示最近 30 人，可点「全部记录」进入完整打卡列表。`fetchCommuteBulk` 返回 `truncated` 标记，数据量过大时给出提示。
+- 服务端汇总生成后（通常中午前后）下拉刷新，页面自动回到汇总列表；汇总有数据时不再触发回填请求。
+
+### 4.10 管理后台（39 个只读数据集）
+
+- **登录**：`GET /auth/b/getPicCaptcha` 取图形验证码（`validCodeBase64` + `validCodeReqNo`，4 位数字一次有效），密码用 SM2 公钥加密（C1C3C2，复用 `SM2Crypto`），`POST /auth/b/doLogin` 拿 Sa-Token，`GET /auth/b/getLoginUser` 读取姓名/角色。后台 token 存 Keychain（`admin.token`），可选记住密码（`admin.password`），也支持直接粘贴已有 token。请求头是 `token`，与小程序 `token-MAY_ATTENDANCE` 完全分离。
+- **数据集注册表**：`AdminRegistry` 用声明式 `AdminDataset`（路径、方法、筛选、列、详情接口）描述 39 个数据集（档案 4 / 门禁与考勤 12 / 学生事务 6 / 教学 2 / 薪资 4 / 基础资料 11），分为档案、门禁与考勤、学生事务、教学、薪资、基础资料 6 组；通用 `AdminDatasetListView` 负责筛选控件（文本 / 下拉 / 日期区间）、服务端分页、行卡片与详情。
+- **覆盖范围**：学生档案 4,823（含身份证/家长电话/宿舍/学籍状态）、全校用户 129,022、教职工 455、人脸底库 4,900（含 OSS 证件照）、门禁点位 139 与分组 29、刷脸记录 189 万+、校门进出、宿舍考勤明细/统计、课堂考勤（班级/教师任务）、教师/学生日考勤、通勤班次与日汇总、操行分与扣分明细、成绩、学籍资助、学籍异动、班级巡检、教学日志、教案、技师/公司薪资档案与批次、院系、班主任、组织机构、课程、行政班、教学班、教室、宿舍、校区、数据字典 215 组、系统配置 11 项。
+- **只读边界**：只调用 `page / list / detail / group/list / tree / sysBaseList`；不调用 `add / edit / delete / import / enable / disable / resetPwd / export / syncResource / issuePic / salary 计算` 等写接口，也不调用导出接口（需要导出时用本地已分页数据自行处理）。
+
+### 4.11 门禁人员类型工具（海康 ISAPI）
+
+- **协议**：设备使用 HTTP Digest（`WWW-Authenticate: Digest realm/nonce/qop/opaque`），`HikClient` 用 CryptoKit `Insecure.MD5` 计算 `HA1/HA2/response`，401 时取挑战重发一次，nonce 过期再取新挑战；请求/响应走 `?format=json`，`deviceInfo` 仍为 XML（用正则取 model/serial/firmware）。
+- **配置**：设备列表存 `UserDefaults("hikDevices")`，默认预置两台出口（大门出口1 9100 / 大门出口2 9101，主机与 `admin` 账号预置），**设备密码只存 Keychain（`hik.<id>`），不写入源码或仓库**；可在「设备参数」里增删改设备。
+- **查询**：`POST /ISAPI/AccessControl/UserInfo/Search?format=json`，姓名走 `fuzzySearch`，15 位以上数字/`X` 走 `EmployeeNoList`；展示姓名、工号（身份证号）、`userType`、人脸数、有效期、门权限；`faceURL` 可全屏看人脸照。
+- **修改**：`PUT /ISAPI/AccessControl/UserInfo/Modify?format=json`，把搜索到的**完整 UserInfo** 回传（去掉只读 `faceURL`，只改 `userType`），提交前先写备份 `Documents/门禁备份/<设备>_<工号>_<时间戳>.json`（含原记录全量 JSON），提交后按工号精确搜索回读校验类型、人脸数与有效期；界面二次确认「从 A 改为 B」。
+- **事件核对**：`POST /ISAPI/AccessControl/AcsEvent?format=json`（`employeeNoString` 过滤、倒序），事件里带 `remoteCheckResult` 说明走了远程核验；改成不在 `remoteCheckUserTypeList` 里的类型后，本地核验事件不再带该字段。
+- **注意**：`blackList` 会导致拒绝通行，不要用于本用途；平台重新下发人员信息可能把 `userType` 写回 `normal`，需要时重新修改并回读；只改个人记录、不动 `AcsCfg` 全局配置。
+- **ATS**：设备是明文 HTTP，`Config/Info.plist` 开启 `NSAllowsArbitraryLoads`（仅本工具使用），并声明 `NSLocalNetworkUsageDescription`。
 
 ---
 
@@ -327,7 +343,7 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-13 审批验证失败态 | 对已结束/已撤回流程，或 processInstanceId 非 UUIDv1 | Button 禁用；代码层同样拦截并提示无需审批验证 / 不是合法 UUIDv1 |
 | TC-14 二次确认取消 | 弹窗点取消 | 不发送任何 completeTask 请求 |
 | TC-15 缓存刷新 | 刷新按钮 / 下拉刷新 | 重新请求上游，`fetchedAt` 更新 |
-| TC-16 当天数据为空提示 | 上午打开学生页（当天汇总返回 0 条） | 空态显示“今日考勤汇总由服务端按考勤记录生成，上午可能尚未生成（0 条）；生成后下拉刷新即可”；中午前后下拉刷新后出现全校记录 |
+| TC-16 今日汇总为空即回填 | 上午打开学生页（当天汇总返回 0 条） | 显示“今日汇总尚未生成”，随后出现“今日实时打卡”按人聚合卡片（次数/类型分布/首末时间/抓拍），可点“全部记录”看完整打卡；中午后下拉刷新回到汇总列表 |
 | TC-17 学生页白底卡片 | 学生页与任一学生详情；切换浅色/深色外观 | 筛选栏、统计卡、学生行卡、分页条、详情卡片均为白底；深色模式下卡片保持白底且文字为深色，可读；外层仍见液态玻璃光斑背景 |
 | TC-18 WX-09 打卡记录 | 数据 Tab → 打卡识别记录；默认日期查看、切换类型、按姓名/身份证搜索、翻页、点击缩略图 | 总数为当天接口 total（2026-12-22 约 1.3 万+）；每页 100 条，上一页/下一页可用；类型徽标中文正确；输入教师姓名或身份证号可查教师打卡；抓拍缩略图可全屏查看；`url` 为空显示“无抓拍照片” |
 | TC-19 WX-10 巡课 / 检查报告 | 数据 Tab → 巡课记录 / 检查报告；翻页、点击查看详情、点击照片 | 巡课列表显示课程/班级/出勤/评分/照片（total≈1764），详情 Sheet 经 `detail?id=` 返回完整字段；检查报告列表显示类型/状态/问题/照片（total≈96），详情 Sheet 经 `getCheckReportById?id=` 返回完整字段；照片全屏可看 |
@@ -376,7 +392,7 @@ IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `Ma
 ---
 
 **Q8：为什么今天的数据早上一条都没有，中午才有？**
-不是 App 本地问题。学生页的 `student/page` 返回的是服务端按当天考勤记录生成的**学生当日考勤汇总**：清晨/上午汇总尚未生成时，服务端对 `startDate=endDate=今天` 返回 `total=0`；中午前后各节次考勤数据生成并汇总后，同一请求即可返回全校数据。App 的日期参数使用本地时区（Asia/Shanghai），缓存 TTL 180 秒且刷新/下拉刷新强制跳过缓存，不会把新数据挡住。客户端已在今日空态显示说明，中午前后下拉刷新即可；详见 4.9 节。
+不是 App 本地问题。学生页的 `student/page` 返回的是服务端按当天考勤记录生成的**学生当日考勤汇总**：清晨/上午汇总尚未生成时，服务端对 `startDate=endDate=今天` 返回 `total=0`；中午前后各节次考勤数据生成并汇总后，同一请求即可返回全校数据。App 的日期参数使用本地时区（Asia/Shanghai），缓存 TTL 180 秒且刷新/下拉刷新强制跳过缓存，不会把新数据挡住。客户端已在今日空态自动回填实时打卡（并发拉取当日打卡按人聚合），不再需要等到中午才能看到数据；详见 4.9 节。
 
 **Q9：数据中心的“操行分”能改分吗？**
 不能。文档 11.9 / 12 明确操行分修改已搁置，数据中心只接入了 `termScore` / `termDeduct` / `studentBehaviorRule/list` 等只读 GET 接口，没有任何写入入口。
