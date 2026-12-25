@@ -20,7 +20,7 @@ struct HikAccessView: View {
     @State private var searchError: String?
 
     @State private var pendingChange: PendingTypeChange?
-    @State private var applyMessage: String?
+    @State private var applyMessage = ""
     @State private var applyIsError = false
 
     @State private var eventTarget: HikUser?
@@ -209,7 +209,7 @@ struct HikAccessView: View {
                     .foregroundStyle(.red)
             }
 
-            if let applyMessage {
+            if !applyMessage.isEmpty {
                 Text(applyMessage)
                     .font(.footnote)
                     .foregroundStyle(applyIsError ? .red : .green)
@@ -382,7 +382,7 @@ struct HikAccessView: View {
         store.setPassword(password, for: device)
         searching = true
         searchError = nil
-        applyMessage = nil
+        applyMessage = ""
         let byEmployeeNo = trimmed.count >= 15 && trimmed.allSatisfy { $0.isNumber || $0 == "X" || $0 == "x" }
         do {
             results = try await HikClient.shared.search(
@@ -408,7 +408,7 @@ struct HikAccessView: View {
             applyIsError = true
             return
         }
-        applyMessage = nil
+        applyMessage = ""
         applyIsError = false
         let backupPath = HikBackup.save(device: device, user: change.user, newType: change.newType)
         do {

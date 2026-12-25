@@ -131,14 +131,22 @@ struct AdminRow: Identifiable, Hashable {
 
     init(json: JSONValue, index: Int) {
         let rawId = json["id"]?.stringValue ?? ""
-        let fallback = json["name"]?.stringValue
-            ?? json["personName"]?.stringValue
-            ?? json["studentName"]?.stringValue
-            ?? json["teacherName"]?.stringValue
-            ?? json["employeeName"]?.stringValue
-            ?? json["configKey"]?.stringValue
-            ?? "\(index)"
-        self.id = rawId.isEmpty ? "\(index)#\(fallback)" : rawId
+        var fallback = ""
+        let candidateKeys = ["name", "personName", "studentName", "teacherName", "employeeName", "configKey"]
+        for key in candidateKeys {
+            if let value = json[key]?.stringValue, !value.isEmpty {
+                fallback = value
+                break
+            }
+        }
+        if fallback.isEmpty {
+            fallback = String(index)
+        }
+        if rawId.isEmpty {
+            self.id = String(index) + "#" + fallback
+        } else {
+            self.id = rawId
+        }
         self.index = index
         self.json = json
     }
