@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// 数据中心：只保留打卡识别记录、巡课记录、检查报告与别人操行分，另设管理后台与门禁工具入口。
+/// 数据中心：只保留打卡识别记录、巡课记录与检查报告，另设管理后台与门禁工具入口。
 @MainActor
 struct DataCenterView: View {
     @EnvironmentObject private var session: AdminSession
@@ -42,20 +42,6 @@ struct DataCenterView: View {
                             title: "检查报告",
                             subtitle: "问题、整改照片与责任人",
                             icon: "doc.text.magnifyingglass"
-                        ) {
-                            EmptyView()
-                        }
-                    }
-                }
-
-                Section("操行分") {
-                    NavigationLink {
-                        AdminDatasetListView(dataset: AdminRegistry.behaviorScores)
-                    } label: {
-                        PreviewRow(
-                            title: "别人操行分",
-                            subtitle: "按姓名或班级查全校操行分与加扣分明细",
-                            icon: "star.circle.fill"
                         ) {
                             EmptyView()
                         }

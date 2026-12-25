@@ -80,13 +80,12 @@ struct LogsSettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .submitLabel(.done)
                     }
-                    LabeledContent("A 层", value: "dm 10–200 · N=46 · 191 个")
-                    LabeledContent("B 层", value: "dm 10–200 · N 20–90 · 13,370 个")
-                    LabeledContent("C 层", value: "dm 10–250 · subtick 0–255 · 61,696 个")
+                    LabeledContent("取 taskId", value: "班主任待办 queryTodoTaskList")
+                    LabeledContent("完成审批", value: "当前 token completeTask")
                 } header: {
-                    Text("请假审批验证")
+                    Text("请假审批")
                 } footer: {
-                    Text("由流程 ID 预测审批 taskId，三层共 75,257 个候选，命中即停。")
+                    Text("用班主任账号只读查询待办拿到真实 taskId，再用当前 token 提交 completeTask。")
                 }
 
                 Section("缓存与文件") {

@@ -380,6 +380,34 @@ actor HikClient {
         return list.map { HikEvent(raw: $0) }
     }
 
+    // MARK: 人脸/抓拍图（Digest 认证）
+
+    /// `/LOCALS/...` 图片需要与 ISAPI 相同的 Digest 认证，不能走普通图片加载。
+    func fetchImage(urlString: String, username: String, password: String) async throws -> Data {
+        guard let url = URL(string: urlString) else { throw HikError.invalidURL }
+        var uri = url.path
+        if let query = url.query, !query.isEmpty { uri += "?" + query }
+
+        let first = try await raw(url: url, method: "GET", body: nil, authorization: nil)
+        if first.status == 401 {
+            guard let challengeHeader = first.challenge,
+                  let authorization = Self.authorization(
+                      username: username,
+                      password: password,
+                      method: "GET",
+                      uri: uri,
+                      challenge: Self.parseChallenge(challengeHeader)
+                  ) else {
+                throw HikError.unauthorized
+            }
+            let second = try await raw(url: url, method: "GET", body: nil, authorization: authorization)
+            guard second.status == 200 else { throw HikError.http(second.status, "") }
+            return second.data
+        }
+        guard first.status == 200 else { throw HikError.http(first.status, "") }
+        return first.data
+    }
+
     // MARK: 底层
 
     private func decode(_ data: Data) throws -> JSONValue {

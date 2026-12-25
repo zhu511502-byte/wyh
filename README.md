@@ -2,7 +2,7 @@
 
 依据 `../智慧五月花-漏洞详细报告与软件化开发规格.md`（v1.0）与 `../B方案-UUIDv1预测审批绕过-详细文档.md`（2026-12-22 更新）实现的 iOS 原生应用（SwiftUI），提供 **Xcode 工程 + 一键生成 IPA 脚本 + GitHub Actions 云构建**。
 
-> 2026-12-25 更新：数据页精简为「打卡识别记录 / 巡课记录 / 检查报告 / 别人操行分」四项，冗余的流程定义、公司配置、订阅模板、班级清单、通知招聘、月度分布等页面已删除；新增管理后台（39 个只读数据集 + 别人操行分）与海康门禁人员类型工具（查询 / 修改 userType / 事件核对，改前自动备份）；学生页当天汇总为空时自动用实时打卡按人聚合回填；清理界面上的接口名与长段灰字说明。详见 4.8–4.11。
+> 2026-12-25 更新：数据页只保留「打卡识别记录 / 巡课记录 / 检查报告」，并移除操行分一栏；请假审批改为文档第 13 节的 **A 方案**（班主任账号只读查询待办取真实 taskId，再用当前 token 完成审批，不再做 UUIDv1 候选枚举）；新增管理后台（39 个只读数据集）与海康门禁人员类型工具（支持**一次同时修改所有设备**、改前逐台备份、回读校验、Digest 人脸图）；学生页当天汇总为空时用实时打卡按人聚合回填；清理界面上的接口名与长段灰字说明。详见 4.3 与 4.8–4.11。
 
 | 项 | 值 |
 |---|---|
@@ -107,11 +107,10 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ AdminAPI.swift                   # 管理后台只读接口（验证码登录、分页、详情，token 头）
 │  │  ├─ AdminSession.swift               # 后台登录态（Keychain token、账号、记住密码）
 │  │  ├─ HikVision.swift                  # 海康 ISAPI：Digest 认证、人员查询/修改回读/事件、改前备份
-│  │  └─ UUIDv1Candidates.swift           # B 方案 UUIDv1 三层候选（A 191 / B 13,370 / C 61,696）
 │  ├─ ViewModels/
 │  │  ├─ StudentViewModel.swift           # 学生查询、筛选、统计、详情缓存、导出、今日实时打卡聚合
 │  │  ├─ EmployeeViewModel.swift          # 教职工查询、搜索、分页、导出
-│  │  ├─ LeaveViewModel.swift             # 流程列表 + 详情 + 并发 16 三层候选探测
+│  │  ├─ LeaveViewModel.swift             # 流程列表 + 详情 + 待办查询取 taskId + 完成审批
 │  │  ├─ AdminViewModel.swift             # 后台通用分页模型（筛选参数、防串页）、详情加载
 │  │  └─ DataCenterViewModel.swift        # 打卡/巡课/检查分页列表、通用加载模型（防串页）
 │  ├─ Views/
@@ -120,7 +119,7 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ StudentDetailView.swift          # 学生详情（白底卡片）：名片区、统计卡、课程考勤、归寝、照片预览
 │  │  ├─ LegacyGlassComponents.swift      # 学生页白底卡片组件：whiteCard / CardView / StatCard / FilterChip / PaginationBar
 │  │  ├─ LiquidGlass.swift                # Liquid Glass 背景与 glassSurface / 按钮样式（iOS 26+ 走原生 glassEffect）
-│  │  ├─ DataCenterView.swift             # 数据中心入口：打卡 / 巡课 / 检查报告 / 别人操行分 / 管理后台
+│  │  ├─ DataCenterView.swift             # 数据中心入口：打卡 / 巡课 / 检查报告 / 管理后台 / 门禁工具
 │  │  ├─ CommuteRecordView.swift          # WX-09 打卡识别记录：日期/类型/姓名或证件号筛选、服务端分页、抓拍照片
 │  │  ├─ InspectionReportViews.swift      # WX-10 巡课记录 / 检查报告：列表、详情 Sheet、照片全屏预览
 │  │  ├─ AdminBrowserView.swift           # 管理后台数据目录、通用数据集列表/详情、操行分明细
@@ -129,9 +128,9 @@ sh scripts/make_unsigned_ipa.sh
 │  │  ├─ DataCenterComponents.swift       # 数据中心通用组件：白卡、ServerPager、DataPhotoRow、MetadataListView
 │  │  ├─ EmployeeView.swift               # 教职工名录、详情、复制、分页、导出（原生 List）
 │  │  ├─ LeaveConsoleView.swift           # 分段筛选 + 我发起的流程列表
-│  │  ├─ LeaveDetailView.swift            # 流程信息、审批节点、请假表单（美化）、B 方案审批验证与进度
+│  │  ├─ LeaveDetailView.swift            # 流程信息、审批节点、请假表单、A 方案审批（班主任待办取 taskId）
 │  │  ├─ LeaveFormView.swift              # 请假表单字段行（紧凑 LabeledContent / 长文本块 / 附件链接）
-│  │  ├─ LogsSettingsView.swift           # 外观、账号、健康检查、脱敏开关、审批意见与三层策略、日志
+│  │  ├─ LogsSettingsView.swift           # 外观、账号、健康检查、脱敏开关、审批意见与审批方式说明、日志
 │  │  ├─ LoginView.swift                  # 小程序账号登录（SM2 加密密码，原生 Form）
 │  │  ├─ TokenSheet.swift                 # 账号管理 + 手动 Token 弹窗（原生 List）
 │  │  └─ Components.swift                 # PreviewRow / StatusText / PlaceholderRow / MetricCell / PaginationRow / CopyValueRow / 分享面板
@@ -140,7 +139,7 @@ sh scripts/make_unsigned_ipa.sh
 │  ├─ build_ipa.sh                        # 已签名 IPA 一键构建
 │  ├─ make_unsigned_ipa.sh                # 未签名 IPA 构建
 │  ├─ gen_xcodeproj.js                    # 重新生成 pbxproj + shared scheme
-│  ├─ verify_project.js                   # 工程自检（B 方案算法、界面、数据中心等，纯 Node）
+│  ├─ verify_project.js                   # 工程自检（A 方案审批、界面、后台与门禁等，纯 Node）
 │  └─ make_icon.js                        # 重新生成 AppIcon PNG（纯 Node）
 ├─ .github/workflows/unsigned-ipa.yml     # 云构建未签名 IPA
 ├─ project.yml                            # XcodeGen 可选配置
@@ -175,13 +174,13 @@ node scripts/gen_xcodeproj.js
 | FR-09 导出 | 学生导出 `学生考勤归寝-YYYY-MM-DD.txt`：29 列 TSV、UTF-8 BOM、带二次确认；第 21–28 列来自已打开过的学生详情缓存（未打开留空） |
 | FR-10 流程列表 | `queryInitiatedTaskList`（`current/size=100/descs=startTime/tenantId=wyh_jsxy`），显示流程名、状态、`processInstanceId`、提交时间、`reportStatus`、`result` |
 | FR-11 节点与表单 | `formatStartNodeShow` 展示节点名称、状态、说明、审批人姓名/状态/时间/operType、审批意见；`getFormDetail` 由 `LeaveFormParser` 解析 `formList`：label/name/title、type、props.value、props.options（键值映射）、附件（UploadImage/UploadFile）、HTML 清理，隐藏字段（perm=H）与只读空字段跳过；`LeaveFormFieldRow` 用原生紧凑 `LabeledContent` / 长文本块 / 附件链接展示 |
-| FR-12 审批验证 | 仅 `status=1` 且二次确认后可执行；按 B 方案由 UUIDv1 解析 node/clockSeq/毫秒/subtick，A 层（dm 10–200, N=46, 191 个）→ B 层（dm 10–200, N 20–90 除 46, 13,370 个）→ C 层（dm 10–250, subtick 0–255, 61,696 个）共 75,257 个候选，并发 16 探测 `completeTask(approveResult=true, approveDesc=审批意见)`（默认「完成审批」，设置页可改），命中即停；进度显示当前层级、已尝试/总数、速率、网络错误数；401 立即停止；连续网络错误 ≥10 暂停 5s；成功/失败后写日志；成功后刷新列表、节点并校验 `status=2 && result=1` |
-| FR-13 审计日志 | 每次接口请求记录方法、路径、耗时、业务码/HTTP 状态、脱敏消息；审批验证记录命中/未命中/取消；日志页展示并可清空；不记录 token/PII |
+| FR-12 审批（A 方案） | 仅 `status=1` 可用。选择已登录的班主任账号 → 只读 `POST /process/queryTodoTaskList`（`startUserType=STUDENT`，按页查找）取该流程真实 `taskId` → 展示 taskId/节点/发起人 → 二次确认后用**当前 token** 提交 `completeTask(approveResult=true, approveDesc=审批意见)` → 回查 `queryInitiatedTaskList` 与 `formatStartNodeShow`，校验 `status=2 && result=1`；结果与 taskId 写入审计日志 |
+| FR-13 审计日志 | 每次接口请求记录方法、路径、耗时、业务码/HTTP 状态、脱敏消息；审批记录待办命中/未命中/完成；日志页展示并可清空；不记录 token/PII |
 | FR-14 缓存与刷新 | TTL：学生 180s、课程/归寝 60s、班级 600s、教职工 300s、流程 30s；下拉刷新与刷新按钮强制更新；设置页清空内存缓存 |
 | FR-15 设置 | 版本、Bundle ID、服务地址、Token 来源、接口检查、清缓存、清日志、导出目录说明 |
 | FR-16 数据中心 · 打卡识别记录 | 「数据」Tab → 打卡识别记录：`commuteRecord/myRecordPage`，日期 + 7 种打卡类型 + 姓名 / 18 位身份证号筛选；服务端分页每页 100 条；卡片显示姓名、类型徽标、时间、脱敏证件号、设备/通道与抓拍缩略图（点击全屏）；输入教职工姓名或身份证号即可查教师打卡 |
 | FR-17 数据中心 · 巡课与检查报告 | 巡课记录 `classInspection/getAllSubmit`（20 条/页）+ `classInspection/detail?id=`；检查报告 `report/getAllCheckReport`（20 条/页）+ `report/getCheckReportById?id=`；列表 → 详情 Sheet → 照片全屏 |
-| FR-18 别人操行分 | 「数据」→「别人操行分」：后台操行分总表 `/may/studentbehavior/page`（按姓名 / 班级筛选，服务端分页），点行进入「本人在当前学期的操行分 + 加扣分明细」`/may/studentbehaviordeduct/page?userId=`（原因、分值、类型、来源、时间、照片） |
+| FR-18 后台操行分 | 「数据 → 后台数据查询 → 学生事务 → 操行分」：后台操行分总表（按姓名 / 班级筛选），点行进入「本人在当前学期的操行分 + 加扣分明细」`/may/studentbehaviordeduct/page?userId=`（原因、分值、类型、来源、时间、照片） |
 | FR-19 管理后台数据 | 「数据」→「后台数据查询」：管理员账号（图形验证码 + SM2）登录后按 6 个分组浏览 39 个数据集（详见 4.10），每页 20–50 条服务端分页，详情接口有的拉 `detail?id=`，全部只读 |
 | FR-20 门禁人员类型 | 「数据」→「门禁人员类型」：海康 ISAPI（Digest）连接两台出口门禁，读设备信息 / 远程核验配置 / 人员总数，按姓名或工号查人员，修改 `userType`（改前自动备份完整记录、二次确认、提交后回读校验），并按人员查最近刷卡事件（对比是否出现 `remoteCheckResult`） |
 | FR-21 今日实时打卡回填 | 学生页当天汇总为空时，用 `commuteRecord/myRecordPage` 并发拉取当日打卡、按人聚合（姓名、次数、类型分布、首末时间、设备、抓拍），显示「今日实时打卡」并可跳转全部记录（详见 4.9） |
@@ -207,34 +206,16 @@ node scripts/gen_xcodeproj.js
 - 操作日志对 18 位身份证、11 位手机号、`token=...` 形式做正则脱敏。
 - 图片加载仅允许 HTTPS + `jxfwlvroad1.oss-cn-chengdu.aliyuncs.com` 白名单，校验 `image/*` 与 12MB 上限，不经过第三方代理，避免 SSRF。
 
-### 4.3 审批候选 taskId 推算（B 方案：Flowable UUIDv1 预测）
+### 4.3 请假审批（A 方案：班主任待办取真实 taskId）
 
-依据 `../B方案-UUIDv1预测审批绕过-详细文档.md`，`UUIDv1Candidates.swift` 实现三层枚举：
+依据《B方案-UUIDv1预测审批绕过-详细文档》第 13 节，改用**不枚举候选**的替代路径：
 
-- 解码 `processInstanceId`：`ts = (time_hi << 48) | (time_mid << 32) | time_low`，`unix_ms = (ts - EPOCH) / 10000`，`subtick S = (ts - EPOCH) % 10000`，`node = hex[20..32]`，`clockSeq = hex[16..20]`；校验版本位为 1；
-- 候选 subtick = `(S + N) mod 256`，候选时间戳 = `(M + dm) * 10000 + EPOCH + 候选 subtick`，按 `time_low-time_mid-time_hi` 顺序格式化；
-- 三层顺序枚举（与 `fast_approve.js` 一致）：
+1. 在账号管理里登录一个班主任账号（仅用于读取待办；该账号的 token 单独保存在账号库，不切换当前账号）。
+2. 请假详情 → 「查询待办 taskId」：用班主任 token 调用 `POST /may/attendance/app/process/queryTodoTaskList`（`current/size/descs=startTime/startUserType=STUDENT/tenantId=wyh_jsxy`），按页顺序查找 `processInstanceId` 匹配的记录，取响应中的真实 `taskId`（同时显示节点名、发起人）。
+3. 二次确认后用**当前 token**调用 `POST /may/attendance/app/process/completeTask`（`processInstanceId / taskId / approveResult=true / approveDesc / tenantId`），审批意见默认「完成审批」，可在设置页修改。
+4. 提交成功后回查 `queryInitiatedTaskList`（`status=2`、`result=1`）与 `formatStartNodeShow`（节点状态、审批人、意见作者），并把 taskId、节点、耗时写入审计日志。
 
-| 层 | 范围 | 候选数 | 说明 |
-|---|---|---:|---|
-| A | `dm=10..200`，`N=46`（每毫秒 1 个） | 191 | 预测 subtick，命中概率最高 |
-| B | `N=20..90`（除 46）× `dm=10..200` | 13,370 | N 受并发 UUID 影响漂移时兜底 |
-| C | `dm=10..250` × subtick `0..255` | 61,696 | 最终全扫兜底 |
-| 合计 | | 75,257 | 并发 16（≤20），命中即停 |
-
-- `approveDesc` 默认「完成审批」（原 `bypass-test` 已停用），可在设置页「请假审批验证」自定义；
-- 进度面板显示当前层级（A 层 / B 层 / C 层）、已尝试 / 总候选数、速率、网络错误数，命中结果附带层级、`dm`、`N`、请求次数。
-
-**算法验证**（`scripts/verify_project.js` 在 Node 中复算第一单实测样例）：
-
-```text
-processInstanceId: ab3c020b-fd55-11f1-985f-0242e8360eea
-解码:               ms=1797867981208, subtick=139, node=0242e8360eea, clockSeq=985f
-A 层命中:           dm=80, N=46, subtick=(139+46)&0xff=185
-命中 taskId:        ab483739-fd55-11f1-985f-0242e8360eea（第 71 个候选）
-B 层首候选:         dm=10, N=20, subtick=159 → ab3d88bf-fd55-11f1-985f-0242e8360eea
-C 层末候选:         dm=250, subtick=255 → ab62281f-fd55-11f1-985f-0242e8360eea
-```
+不再包含 UUIDv1 候选生成器（`UUIDv1Candidates.swift` 已删除），因此没有 75,257 个候选的枚举与并发探测；一次查询 + 一次提交即可。
 
 ### 4.4 导出格式
 
@@ -289,10 +270,10 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 
 ### 4.8 数据中心（精简为四项）
 
-- **入口**：第五个 Tab「数据」（`DataCenterView`），只保留打卡识别记录、巡课记录、检查报告、别人操行分，另设「管理后台」（4.10）与「门禁人员类型」（4.11）两个工具入口。文档 11.8 / 11.10 的流程定义、公司配置、订阅模板、班级清单、通知招聘、月度分布等页面已删除（`MoreDataView` 不再存在）。
+- **入口**：第五个 Tab「数据」（`DataCenterView`），只保留打卡识别记录、巡课记录、检查报告，另设「管理后台」（4.10）与「门禁人员类型」（4.11）两个工具入口。文档 11.8 / 11.10 的流程定义、公司配置、订阅模板、班级清单、通知招聘、月度分布等页面已删除（`MoreDataView` 不再存在）。
 - **打卡识别记录**（`CommuteRecordView`）：`GET /may/attendance/app/commuteRecord/myRecordPage`，`current/size=100/orgCode=WYHJSXY/startTime/endTime`，可选 `type`、`personName` 或 `certNo`；类型映射 `IN` 入校、`OUT` 离校、`ON_CLASS` 上课考勤、`ON_DORMITORY` 寝室考勤、`ON_WORK` 上班考勤、`CANTEEN_DINING` 员工食堂、`STUDENT_CANTEEN_DINING` 学生食堂；服务端分页，抓拍缩略图点击全屏。
 - **巡课与检查报告**（`InspectionReportViews`）：巡课 `classInspection/getAllSubmit` + `detail?id=`（课程、班级/节次、教师/巡课人、应到/实到/请假/缺勤/睡觉、出勤率、7 项评分、照片）；检查报告 `report/getAllCheckReport` + `getCheckReportById?id=`（类型、状态、位置、问题、整改意见、责任人、现场与整改照片）。照片支持多 URL（逗号/换行/JSON 数组）解析。
-- **别人操行分**：走管理后台接口（4.10），需要管理员登录；入口在数据页，列表按姓名 / 班级筛选，点行看该生学期操行分与加扣分明细。
+- **操行分**：已从数据页移除；仍可在「管理后台 → 学生事务 → 操行分」按姓名/班级查询，并查看加扣分明细（4.10）。
 
 ### 4.9 今日实时打卡回填（解决“上午 0 条、中午才有”）
 
@@ -311,8 +292,8 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 
 - **协议**：设备使用 HTTP Digest（`WWW-Authenticate: Digest realm/nonce/qop/opaque`），`HikClient` 用 CryptoKit `Insecure.MD5` 计算 `HA1/HA2/response`，401 时取挑战重发一次，nonce 过期再取新挑战；请求/响应走 `?format=json`，`deviceInfo` 仍为 XML（用正则取 model/serial/firmware）。
 - **配置**：设备列表存 `UserDefaults("hikDevices")`，默认预置两台出口（大门出口1 9100 / 大门出口2 9101，主机与 `admin` 账号预置），**设备密码只存 Keychain（`hik.<id>`），不写入源码或仓库**；可在「设备参数」里增删改设备。
-- **查询**：`POST /ISAPI/AccessControl/UserInfo/Search?format=json`，姓名走 `fuzzySearch`，15 位以上数字/`X` 走 `EmployeeNoList`；展示姓名、工号（身份证号）、`userType`、人脸数、有效期、门权限；`faceURL` 可全屏看人脸照。
-- **修改**：`PUT /ISAPI/AccessControl/UserInfo/Modify?format=json`，把搜索到的**完整 UserInfo** 回传（去掉只读 `faceURL`，只改 `userType`），提交前先写备份 `Documents/门禁备份/<设备>_<工号>_<时间戳>.json`（含原记录全量 JSON），提交后按工号精确搜索回读校验类型、人脸数与有效期；界面二次确认「从 A 改为 B」。
+- **查询**：`POST /ISAPI/AccessControl/UserInfo/Search?format=json`，姓名走 `fuzzySearch`，15 位以上数字/`X` 走 `EmployeeNoList`；展示姓名、工号（身份证号）、`userType`、人脸数、有效期、门权限；`faceURL` 由 `HikClient.fetchImage` 走同一套 Digest 认证下载后全屏显示（设备图片不经过 OSS 白名单，避免「地址不在白名单」）。
+- **批量修改**：默认开启「同时修改所有设备」。选中类型后，先逐台按工号精确查询该人员，再弹一次确认框列出每台设备「原类型 → 新类型」；确认后逐台写备份、`PUT /ISAPI/AccessControl/UserInfo/Modify?format=json`（完整 UserInfo 去掉只读 `faceURL`、只改 `userType`）并立刻回读校验，最后按设备逐行显示成功/跳过/失败；备份落在 `Documents/门禁备份/<设备>_<工号>_<时间戳>.json`。关闭该开关则只改当前设备。
 - **事件核对**：`POST /ISAPI/AccessControl/AcsEvent?format=json`（`employeeNoString` 过滤、倒序），事件里带 `remoteCheckResult` 说明走了远程核验；改成不在 `remoteCheckUserTypeList` 里的类型后，本地核验事件不再带该字段。
 - **注意**：`blackList` 会导致拒绝通行，不要用于本用途；平台重新下发人员信息可能把 `userType` 写回 `normal`，需要时重新修改并回读；只改个人记录、不动 `AcsCfg` 全局配置。
 - **ATS**：设备是明文 HTTP，`Config/Info.plist` 开启 `NSAllowsArbitraryLoads`（仅本工具使用），并声明 `NSLocalNetworkUsageDescription`。
@@ -341,8 +322,8 @@ iOS 没有可直接写入的系统 `Download/` 目录：文件生成在应用沙
 | TC-09 图片白名单 | 修改/构造非白名单图片 URL（可在调试时构造） | 返回“图片地址不在允许的主机列表”，显示加载失败占位 |
 | TC-10 请假列表 | 请假 Tab | 显示流程名、状态、时间、processInstanceId |
 | TC-11 节点展示 | 选中审批中流程 | 时间线显示节点、审批人姓名/状态、审批意见；请假表单按字段美化展示（短值两列、长文本多行、附件链接），隐藏字段不显示 |
-| TC-12 审批验证 | 点击“尝试审批验证”→ 二次确认 | 确认框显示 approveDesc（默认「完成审批」）与三层候选；进度显示当前层级（A/B/C）与 x/75,257；命中 taskId 即停并显示层级/dm/N/请求次数；校验 status=2/result=1；日志新增命中记录；审批意见栏显示「完成审批」 |
-| TC-13 审批验证失败态 | 对已结束/已撤回流程，或 processInstanceId 非 UUIDv1 | Button 禁用；代码层同样拦截并提示无需审批验证 / 不是合法 UUIDv1 |
+| TC-12 审批（A 方案） | 登录班主任账号 → 详情页「查询待办 taskId」→「完成审批」→ 二次确认 | 待办命中后显示 taskId/节点/发起人；确认框显示 taskId 与审批意见；提交成功显示 completeTask 成功并校验 status=2/result=1；日志有 taskId 记录 |
+| TC-13 审批失败态 | 未登录班主任账号 / 该单不在其待办 / 流程已结束 | 按钮禁用或提示未登录；查询提示「不在待办列表」；已结束流程提示无需审批 |
 | TC-14 二次确认取消 | 弹窗点取消 | 不发送任何 completeTask 请求 |
 | TC-15 缓存刷新 | 刷新按钮 / 下拉刷新 | 重新请求上游，`fetchedAt` 更新 |
 | TC-16 今日汇总为空即回填 | 上午打开学生页（当天汇总返回 0 条） | 显示“今日汇总尚未生成”，随后出现“今日实时打卡”按人聚合卡片（次数/类型分布/首末时间/抓拍），可点“全部记录”看完整打卡；中午后下拉刷新回到汇总列表 |
@@ -369,8 +350,8 @@ iOS 应用沙盒不允许直接写系统公共目录。文件在“文件”App 
 **Q4：图片不显示？**
 仅允许 OSS 白名单 HTTPS 主机；若 OSS 返回非 `image/*` 或 >12MB 会被拒绝。确认 token 有效后重新打开详情；图片缓存可在设置页清空。
 
-**Q5：审批验证一直未命中？**
-确认流程 `status=1`；确认 `processInstanceId` 为 UUIDv1（第 13 位为 `1`）；B 方案 A 层覆盖 dm 10–200、N=46，B 层覆盖 N 20–90，C 层全量兜底（共 75,257 个候选）。若仍未命中，说明 N 明显超出 20–90、dm 超过 250，或服务端已改用随机 UUIDv4 / 其它 ID 生成器（属于“已修复”预期）。
+**Q5：查询待办提示未找到？**
+确认该请假单仍为 `status=1`（审批中）；确认所选班主任正是当前节点办理人（`formatStartNodeShow` 里的审批人）；待办查询走班主任账号自己的 token（`assign=当前登录用户`），学生 token 查不到班主任待办。若班主任已审批完或流程被撤回，待办里自然没有该单。
 
 **Q6：iOS 版本要求？**
 工程部署目标 iOS 16.0；云构建使用 `macos-26-intel` 运行器（Xcode 26.6 + iOS 26.5 SDK）以启用 iOS 26/27 官方 Liquid Glass 底栏与原生 `glassEffect`。仓库已公开，但 `xcode-27` 运行器标签排队 6 分钟未启动（已取消），因此继续用 `macos-26-intel`；若后续该运行器可用，把 `.github/workflows/unsigned-ipa.yml` 的 `runs-on` 改为 `xcode-27` 即可。用旧版 Xcode 打开时，底栏与玻璃效果自动回退为经典样式（代码含 `#if compiler(>=6.2)` 与 `if #available(iOS 26.0, *)` 分支）。
@@ -401,4 +382,4 @@ IPA 必须由 Xcode 工具链（macOS）编译签名。当前工程已包含 `Ma
 
 ---
 
-*文档依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0（2026-12-22）与《B方案-UUIDv1预测审批绕过-详细文档》（2026-12-22 更新）实现。*
+*文档依据《智慧五月花-漏洞详细报告与软件化开发规格》v1.0（2026-12-22）与《B方案-UUIDv1预测审批绕过-详细文档》（第 13 节 A 方案）实现。*

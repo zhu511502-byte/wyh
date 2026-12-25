@@ -871,11 +871,59 @@ actor MayAPI {
     }
 
     /// 单个候选 taskId 的探测请求；不写操作日志（探测结果由 ViewModel 统一记录），不自动重试。
-    func probeCompleteTask(processInstanceId: String, taskId: String, token: String, approveDesc: String = "完成审批") async -> CompleteProbeOutcome {
-        let trimmedDesc = approveDesc.trimmingCharacters(in: .whitespacesAndNewlines)
-        let finalDesc = trimmedDesc.isEmpty ? "完成审批" : trimmedDesc
+    /// A 方案：用班主任账号只读查询待办，取真实 taskId。
+    func fetchTodoTasks(token: String, page: Int, size: Int = 50, startUserType: String = "STUDENT") async throws -> PagedResult<TodoTask> {
+        let data = try await request(
+            method: "POST",
+            path: "/may/attendance/app/process/queryTodoTaskList",
+            body: [
+                "current": .int(Int64(page)),
+                "size": .int(Int64(size)),
+                "descs": .string("startTime"),
+                "startUserType": .string(startUserType),
+                "tenantId": .string(MayConfig.tenantId)
+            ],
+            token: token
+        )
+        let pageInfo = extractPage(data)
+        return PagedResult(
+            items: pageInfo.records.compactMap { TodoTask(json: $0) },
+            total: pageInfo.total,
+            pages: max(1, pageInfo.pages),
+            current: pageInfo.current,
+            size: pageInfo.size
+        )
+    }
+
+    /// 在班主任待办中查找指定流程的 taskId（按页顺序查找，命中即停）。
+    func findTodoTask(processInstanceId: String, token: String, maxPages: Int = 10) async throws -> TodoTask? {
+        let first = try await fetchTodoTasks(token: token, page: 1)
+        if let hit = first.items.first(where: { $0.processInstanceId == processInstanceId }) {
+            return hit
+        }
+        let limit = min(first.pages, max(1, maxPages))
+        var page = 2
+        while page <= limit {
+            let next = try await fetchTodoTasks(token: token, page: page)
+            if let hit = next.items.first(where: { $0.processInstanceId == processInstanceId }) {
+                return hit
+            }
+            page += 1
+        }
+        return nil
+    }
+
+    /// 用当前 token 提交 completeTask（A 方案：taskId 来自班主任待办）。
+    func completeTask(
+        processInstanceId: String,
+        taskId: String,
+        approveDesc: String,
+        token: String
+    ) async -> CompleteProbeOutcome {
+        let trimmed = approveDesc.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalDesc = trimmed.isEmpty ? "完成审批" : trimmed
         do {
-            _ = try await send(
+            _ = try await request(
                 method: "POST",
                 path: "/may/attendance/app/process/completeTask",
                 body: [

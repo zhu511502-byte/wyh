@@ -199,6 +199,35 @@ struct EmployeeFetchResult: Sendable {
 
 // MARK: - 请假审批
 
+/// 班主任待办任务（queryTodoTaskList 返回，含真实 taskId）。
+struct TodoTask: Identifiable, Hashable, Sendable {
+    let processInstanceId: String
+    let taskId: String
+    let nodeId: String
+    let nodeName: String
+    let rootUserName: String
+    let processName: String
+    let startTime: String
+
+    var id: String { taskId }
+
+    init?(json: JSONValue) {
+        guard let d = json.objectValue else { return nil }
+        let taskId = d.str("taskId")
+        let pid = d.str("processInstanceId")
+        guard !taskId.isEmpty, !pid.isEmpty else { return nil }
+        let taskName = d.str("taskName")
+        let nodeName = d.str("nodeName")
+        self.processInstanceId = pid
+        self.taskId = taskId
+        self.nodeId = d.str("nodeId")
+        self.nodeName = nodeName.isEmpty ? taskName : nodeName
+        self.rootUserName = d.str("rootUserName")
+        self.processName = d.str("processName")
+        self.startTime = d.str("startTimeShow").isEmpty ? d.str("startTime") : d.str("startTimeShow")
+    }
+}
+
 struct LeaveInstance: Identifiable, Hashable, Sendable {
     let processInstanceId: String
     let flowId: String

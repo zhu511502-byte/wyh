@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 // MARK: - 门禁人员类型工具（海康 ISAPI）
 
@@ -19,9 +20,14 @@ struct HikAccessView: View {
     @State private var searching = false
     @State private var searchError: String?
 
-    @State private var pendingChange: PendingTypeChange?
+    @State private var applyAllDevices = true
+    @State private var pendingBatch: PendingBatchChange?
+    @State private var batchLookup = false
     @State private var applyMessage = ""
     @State private var applyIsError = false
+    @State private var facePreview: HikFacePreview?
+    @State private var faceLoadingId = ""
+    @State private var faceError = ""
 
     @State private var eventTarget: HikUser?
     @State private var events: [HikEvent] = []
@@ -30,7 +36,6 @@ struct HikAccessView: View {
 
     @State private var showDeviceEditor = false
     @State private var editorDevice: HikDevice?
-    @State private var previewItem: ImagePreviewItem?
 
     private var device: HikDevice? {
         store.devices.first { $0.id == selectedId } ?? store.devices.first
@@ -74,19 +79,19 @@ struct HikAccessView: View {
         .sheet(isPresented: $showDeviceEditor) {
             HikDeviceEditor(store: store, device: editorDevice)
         }
-        .alert(item: $pendingChange) { change in
+        .alert(item: $pendingBatch) { change in
             Alert(
-                title: Text("确认修改人员类型"),
-                message: Text("将 \(change.user.name)（\(change.user.employeeNo)）在 \(change.deviceName) 的 userType 从 \(change.oldType) 改为 \(change.newType)。修改前会自动备份原记录。"),
+                title: Text(change.items.count > 1 ? "同时修改 \(change.items.count) 台设备" : "确认修改人员类型"),
+                message: Text(batchAlertMessage(change)),
                 primaryButton: .default(Text("确认修改")) {
-                    Task { await apply(change) }
+                    Task { await applyBatch(change) }
                 },
                 secondaryButton: .cancel(Text("取消"))
             )
         }
-        .fullScreenCover(item: $previewItem) { item in
-            FullscreenImageView(urlString: item.url) {
-                previewItem = nil
+        .fullScreenCover(item: $facePreview) { preview in
+            HikFaceView(image: preview.image, title: preview.title) {
+                facePreview = nil
             }
         }
         .task {
@@ -134,6 +139,25 @@ struct HikAccessView: View {
                         if let device { store.setPassword(password, for: device) }
                     }
                     .font(.caption.weight(.semibold))
+                }
+
+                Toggle(isOn: $applyAllDevices) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("同时修改所有设备")
+                        Text("\(store.devices.count) 台设备一次提交")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(batchLookup)
+
+                if batchLookup {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("正在核对各设备的人员记录…")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Button {
@@ -209,6 +233,12 @@ struct HikAccessView: View {
                     .foregroundStyle(.red)
             }
 
+            if !faceError.isEmpty {
+                Text(faceError)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+
             if !applyMessage.isEmpty {
                 Text(applyMessage)
                     .font(.footnote)
@@ -250,19 +280,19 @@ struct HikAccessView: View {
                         Menu {
                             ForEach(HikUserType.options) { option in
                                 Button(option.label) {
-                                    guard option.value != user.userType else {
-                                        applyMessage = "已是该类型，无需修改"
-                                        applyIsError = false
-                                        return
+                                    applyMessage = ""
+                                    applyIsError = false
+                                    if applyAllDevices {
+                                        Task { await prepareBatch(user: user, newType: option.value) }
+                                    } else {
+                                        guard let device else { return }
+                                        pendingBatch = PendingBatchChange(
+                                            name: user.name,
+                                            employeeNo: user.employeeNo,
+                                            newType: option.value,
+                                            items: [HikBatchItem(device: device, user: user)]
+                                        )
                                     }
-                                    guard let device else { return }
-                                    pendingChange = PendingTypeChange(
-                                        deviceId: device.id,
-                                        deviceName: device.name,
-                                        user: user,
-                                        oldType: user.userType,
-                                        newType: option.value
-                                    )
                                 }
                             }
                         } label: {
@@ -279,11 +309,20 @@ struct HikAccessView: View {
 
                         if !user.faceURL.isEmpty {
                             Button {
-                                previewItem = ImagePreviewItem(url: user.faceURL)
+                                Task { await loadFace(user) }
                             } label: {
-                                Label("人脸", systemImage: "photo")
+                                if faceLoadingId == user.id {
+                                    HStack(spacing: 4) {
+                                        ProgressView().scaleEffect(0.6)
+                                        Text("人脸")
+                                    }
                                     .font(.caption.weight(.semibold))
+                                } else {
+                                    Label("人脸", systemImage: "photo")
+                                        .font(.caption.weight(.semibold))
+                                }
                             }
+                            .disabled(!faceLoadingId.isEmpty)
                         }
                         Spacer()
                     }
@@ -400,47 +439,159 @@ struct HikAccessView: View {
         searching = false
     }
 
-    private func apply(_ change: PendingTypeChange) async {
-        guard let device = store.devices.first(where: { $0.id == change.deviceId }) else { return }
-        let pwd = store.password(for: device)
-        guard !pwd.isEmpty else {
-            applyMessage = "请先填写设备密码"
+    private func passwordFor(_ device: HikDevice) -> String {
+        let stored = store.password(for: device)
+        if !stored.isEmpty { return stored }
+        if !password.isEmpty {
+            store.setPassword(password, for: device)
+            return password
+        }
+        return ""
+    }
+
+    private func batchAlertMessage(_ change: PendingBatchChange) -> String {
+        var lines: [String] = []
+        for item in change.items {
+            let from = HikUserType.label(item.user.userType)
+            let to = HikUserType.label(change.newType)
+            lines.append("\(item.device.name)：\(from) → \(to)")
+        }
+        lines.append("")
+        lines.append("姓名：\(change.name)")
+        lines.append("工号：\(change.employeeNo)")
+        lines.append("修改前会按设备分别备份原记录。")
+        return lines.joined(separator: "\n")
+    }
+
+    /// 批量修改前，逐台设备按工号精确查询，确认人员是否存在及其当前类型。
+    private func prepareBatch(user: HikUser, newType: String) async {
+        guard !batchLookup else { return }
+        batchLookup = true
+        applyMessage = ""
+        applyIsError = false
+        var items: [HikBatchItem] = []
+        for device in store.devices {
+            let pwd = passwordFor(device)
+            guard !pwd.isEmpty else {
+                applyMessage = "\(device.name) 未设置密码，请先在设备参数里填写"
+                applyIsError = true
+                batchLookup = false
+                return
+            }
+            do {
+                let found = try await HikClient.shared.exactUser(
+                    device: device,
+                    username: device.username,
+                    password: pwd,
+                    employeeNo: user.employeeNo
+                )
+                if let found {
+                    items.append(HikBatchItem(device: device, user: found))
+                }
+            } catch {
+                applyMessage = "\(device.name) 查询失败：\(error.localizedDescription)"
+                applyIsError = true
+                batchLookup = false
+                return
+            }
+        }
+        batchLookup = false
+        guard !items.isEmpty else {
+            applyMessage = "所选设备里都没有找到该人员"
             applyIsError = true
             return
         }
-        applyMessage = ""
-        applyIsError = false
-        let backupPath = HikBackup.save(device: device, user: change.user, newType: change.newType)
-        do {
-            let after = try await HikClient.shared.modify(
-                device: device,
-                username: device.username,
-                password: pwd,
-                user: change.user,
-                newType: change.newType
-            )
-            if let after {
-                if after.userType == change.newType {
-                    applyMessage = "修改成功：\(after.name) → \(after.typeLabel)（回读一致，人脸 \(after.numOfFace)）"
-                    applyIsError = false
-                } else {
-                    applyMessage = "提交成功但回读为 \(after.userType)，请重试"
-                    applyIsError = true
-                }
-                results = results.map { $0.employeeNo == after.employeeNo ? after : $0 }
-                AuditLog.shared.addEvent("门禁类型修改：\(device.name) \(change.user.name) \(change.oldType)→\(change.newType) 回读 \(after.userType)")
-            } else {
-                applyMessage = "提交成功，但回读为空，请手动查询确认"
-                applyIsError = true
+        if items.count == 1 {
+            applyMessage = "只有 \(items[0].device.name) 有该人员，将单独修改"
+            applyIsError = false
+        }
+        pendingBatch = PendingBatchChange(
+            name: user.name,
+            employeeNo: user.employeeNo,
+            newType: newType,
+            items: items
+        )
+    }
+
+    /// 逐台设备备份并提交修改，逐台回读校验。
+    private func applyBatch(_ change: PendingBatchChange) async {
+        var lines: [String] = []
+        var failed = false
+        var successCount = 0
+
+        for item in change.items {
+            let device = item.device
+            let pwd = passwordFor(device)
+            guard !pwd.isEmpty else {
+                lines.append("\(device.name)：未设置密码，跳过")
+                failed = true
+                continue
             }
-            if let savedPath = backupPath {
-                applyMessage += "\n备份：" + savedPath
+            if item.user.userType == change.newType {
+                lines.append("\(device.name)：已是 \(HikUserType.label(change.newType))，跳过")
+                continue
+            }
+            let backupPath = HikBackup.save(device: device, user: item.user, newType: change.newType)
+            do {
+                let after = try await HikClient.shared.modify(
+                    device: device,
+                    username: device.username,
+                    password: pwd,
+                    user: item.user,
+                    newType: change.newType
+                )
+                if let after, after.userType == change.newType {
+                    successCount += 1
+                    var line = "\(device.name)：成功（回读 \(after.userType)，人脸 \(after.numOfFace)）"
+                    if let savedPath = backupPath {
+                        line += "，备份 " + savedPath
+                    }
+                    lines.append(line)
+                    results = results.map { $0.employeeNo == after.employeeNo ? after : $0 }
+                    AuditLog.shared.addEvent("门禁类型修改：\(device.name) \(change.name) \(item.user.userType)→\(change.newType) 回读 \(after.userType)")
+                } else {
+                    failed = true
+                    lines.append("\(device.name)：回读不一致（\(after?.userType ?? "空")），请重试")
+                    AuditLog.shared.addEvent("门禁类型修改回读异常：\(device.name) \(change.name)")
+                }
+            } catch {
+                failed = true
+                lines.append("\(device.name)：失败（\(error.localizedDescription)）")
+                AuditLog.shared.addEvent("门禁类型修改失败：\(device.name) \(change.name) \(error.localizedDescription)")
+            }
+        }
+
+        if successCount > 0 {
+            lines.insert("已修改 \(successCount) 台设备：\(change.name) → \(HikUserType.label(change.newType))", at: 0)
+        }
+        applyMessage = lines.joined(separator: "\n")
+        applyIsError = failed
+    }
+
+    private func loadFace(_ user: HikUser) async {
+        guard let device else { return }
+        let pwd = passwordFor(device)
+        guard !pwd.isEmpty else {
+            faceError = "请先填写设备密码"
+            return
+        }
+        faceLoadingId = user.id
+        faceError = ""
+        do {
+            let data = try await HikClient.shared.fetchImage(
+                urlString: user.faceURL,
+                username: device.username,
+                password: pwd
+            )
+            if let image = UIImage(data: data) {
+                facePreview = HikFacePreview(image: image, title: "\(user.name)（\(user.employeeNo)）")
+            } else {
+                faceError = "设备返回的图片无法解析"
             }
         } catch {
-            applyMessage = "修改失败：\(error.localizedDescription)"
-            applyIsError = true
-            AuditLog.shared.addEvent("门禁类型修改失败：\(device.name) \(change.user.name) \(error.localizedDescription)")
+            faceError = "人脸图读取失败：\(error.localizedDescription)"
         }
+        faceLoadingId = ""
     }
 
     private func loadEvents(for user: HikUser) async {
@@ -463,15 +614,61 @@ struct HikAccessView: View {
     }
 }
 
-// MARK: - 待确认的类型修改
+// MARK: - 批量修改
 
-struct PendingTypeChange: Identifiable {
-    let id = UUID()
-    let deviceId: String
-    let deviceName: String
+struct HikBatchItem: Identifiable {
+    let device: HikDevice
     let user: HikUser
-    let oldType: String
+    var id: String { device.id }
+}
+
+struct PendingBatchChange: Identifiable {
+    let id = UUID()
+    let name: String
+    let employeeNo: String
     let newType: String
+    let items: [HikBatchItem]
+}
+
+// MARK: - 人脸预览
+
+struct HikFacePreview: Identifiable {
+    let id = UUID()
+    let image: UIImage
+    let title: String
+}
+
+struct HikFaceView: View {
+    let image: UIImage
+    let title: String
+    let onClose: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .ignoresSafeArea(edges: .bottom)
+            VStack {
+                HStack {
+                    Text(title)
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Spacer()
+                    Button(action: onClose) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .padding(16)
+                    }
+                    .accessibilityLabel("关闭人脸图")
+                }
+                Spacer()
+            }
+        }
+    }
 }
 
 // MARK: - 设备参数编辑

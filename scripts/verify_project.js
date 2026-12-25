@@ -72,72 +72,30 @@ check('Info.plist 显示名', plist.includes('<string>五月花查询</string>')
 check('Info.plist 注入 MAYDefaultToken', plist.includes('<key>MAYDefaultToken</key>') && plist.includes('$(MAY_DEFAULT_TOKEN)'));
 check('Info.plist 版本变量', plist.includes('$(MARKETING_VERSION)') && plist.includes('$(CURRENT_PROJECT_VERSION)'));
 
-// 6. B 方案 UUIDv1 候选算法（对照《B方案-UUIDv1预测审批绕过-详细文档.md》）
-const EPOCH = 0x01b21dd213814000n;
-function parseUuidV1(uuid) {
-  const h = uuid.toLowerCase().replace(/-/g, '');
-  const timeLow = BigInt('0x' + h.slice(0, 8));
-  const timeMid = BigInt('0x' + h.slice(8, 12));
-  const timeHi = BigInt('0x' + h.slice(12, 16)) & 0x0fffn;
-  return { ts: (timeHi << 48n) | (timeMid << 32n) | timeLow, node: h.slice(20), clockSeq: h.slice(16, 20), version: h[12], hex: h };
-}
-function hex(v, w) { return v.toString(16).padStart(w, '0'); }
-function formatUuidV1(ts, node, clockSeq) {
-  const low = ts & 0xffffffffn;
-  const mid = (ts >> 32n) & 0xffffn;
-  const hi = (ts >> 48n) & 0x0fffn;
-  return `${hex(low, 8)}-${hex(mid, 4)}-1${hex(hi, 3)}-${clockSeq}-${node}`;
-}
-function bPlanGenerator(pid) {
-  const { ts, node, clockSeq, version, hex: h } = parseUuidV1(pid);
-  if (version !== '1' || h.length !== 32) return null;
-  const delta = ts - EPOCH;
-  const ms = delta / 10000n;
-  const sub = Number(delta % 10000n);
-  const tiers = { A: 191, B: 70 * 191, C: 241 * 256 };
-  const total = tiers.A + tiers.B + tiers.C;
-  return {
-    ms, sub, node, clockSeq, tiers, total,
-    at(index) {
-      if (index < 0 || index >= total) return null;
-      if (index < tiers.A) {
-        const dm = 10 + index;
-        const n = 46;
-        const tick = (sub + n) & 0xff;
-        return { tier: 'A', dm, n, tick, taskId: formatUuidV1((ms + BigInt(dm)) * 10000n + EPOCH + BigInt(tick), node, clockSeq), sequence: index + 1 };
-      }
-      if (index < tiers.A + tiers.B) {
-        const j = index - tiers.A;
-        const raw = Math.floor(j / 191);
-        let n = 20 + raw;
-        if (n >= 46) n += 1;
-        const dm = 10 + (j % 191);
-        const tick = (sub + n) & 0xff;
-        return { tier: 'B', dm, n, tick, taskId: formatUuidV1((ms + BigInt(dm)) * 10000n + EPOCH + BigInt(tick), node, clockSeq), sequence: index + 1 };
-      }
-      const k = index - tiers.A - tiers.B;
-      const dm = 10 + Math.floor(k / 256);
-      const tick = k % 256;
-      return { tier: 'C', dm, n: null, tick, taskId: formatUuidV1((ms + BigInt(dm)) * 10000n + EPOCH + BigInt(tick), node, clockSeq), sequence: index + 1 };
-    },
-  };
-}
-const pid = 'ab3c020b-fd55-11f1-985f-0242e8360eea';
-const knownHit = 'ab483739-fd55-11f1-985f-0242e8360eea';
-const gen = bPlanGenerator(pid);
-check('B 方案 UUIDv1 解码：PID 毫秒与 subtick', !!gen && gen.ms === 1797867981208n && gen.sub === 139, gen ? `ms=${gen.ms} sub=${gen.sub}` : 'null');
-check('B 方案 PID 自检：format(ts) 还原 processInstanceId', !!gen && formatUuidV1(parseUuidV1(pid).ts, gen.node, gen.clockSeq) === pid);
-check('B 方案三层候选数量：A 191 / B 13,370 / C 61,696 / 合计 75,257', !!gen && gen.tiers.A === 191 && gen.tiers.B === 13370 && gen.tiers.C === 61696 && gen.total === 75257, gen ? JSON.stringify(gen.tiers) : 'null');
-let hit = null;
-if (gen) {
-  for (let i = 0; i < gen.total; i++) {
-    const c = gen.at(i);
-    if (c.taskId === knownHit) { hit = c; break; }
-  }
-}
-check('B 方案复现第一单命中：A 层 dm=80 N=46 subtick=185 第 71 个候选', !!hit && hit.tier === 'A' && hit.dm === 80 && hit.n === 46 && hit.tick === 185 && hit.sequence === 71, JSON.stringify(hit));
-check('B 方案 A→B→C 顺序首尾候选', !!gen && gen.at(0).taskId === 'ab3d88d9-fd55-11f1-985f-0242e8360eea' && gen.at(191).tier === 'B' && gen.at(191).n === 20 && gen.at(191).dm === 10 && gen.at(191 + 13370).tier === 'C' && gen.at(gen.total - 1).taskId === 'ab62281f-fd55-11f1-985f-0242e8360eea');
-check('拒绝 UUIDv4', bPlanGenerator('550e8400-e29b-41d4-a716-446655440000') === null);
+// 6. 请假审批（A 方案：班主任待办取 taskId + 当前 token completeTask）
+const maySrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/MayAPI.swift'), 'utf8');
+const leaveVMSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/ViewModels/LeaveViewModel.swift'), 'utf8');
+const leaveDetailNew = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LeaveDetailView.swift'), 'utf8');
+check('A 方案接口：待办列表与完成审批',
+  maySrc.includes('"/may/attendance/app/process/queryTodoTaskList"')
+  && maySrc.includes('func findTodoTask(')
+  && maySrc.includes('func completeTask(')
+  && maySrc.includes('"/may/attendance/app/process/completeTask"')
+  && maySrc.includes('"approveResult": .bool(true)'));
+check('A 方案流程：查询待办 → 取 taskId → 提交审批 → 回查状态',
+  leaveVMSrc.includes('func lookupTodo(')
+  && leaveVMSrc.includes('foundTask')
+  && leaveVMSrc.includes('func complete(studentToken:')
+  && leaveVMSrc.includes('verifyAfterApprove')
+  && leaveDetailNew.includes('查询待办 taskId')
+  && leaveDetailNew.includes('完成审批')
+  && leaveDetailNew.includes('teacherAccounts'));
+check('UUIDv1 枚举方案已移除',
+  !fs.existsSync(path.join(ROOT, 'MayQuery/Services/UUIDv1Candidates.swift'))
+  && !maySrc.includes('probeCompleteTask')
+  && !leaveVMSrc.includes('UUIDv1')
+  && !leaveDetailNew.includes('UUIDv1')
+  && !leaveDetailNew.includes('三层'));
 
 // 7. 字节/列数检查
 const exportSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/ExportService.swift'), 'utf8');
@@ -150,7 +108,6 @@ check('学生导出文件名', exportSrc.includes('学生考勤归寝-'));
 const apiSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/MayAPI.swift'), 'utf8');
 const sm2Src = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/SM2Crypto.swift'), 'utf8');
 const storeSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/TokenStore.swift'), 'utf8');
-const uuidSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/UUIDv1Candidates.swift'), 'utf8');
 const leaveVM = fs.readFileSync(path.join(ROOT, 'MayQuery/ViewModels/LeaveViewModel.swift'), 'utf8');
 const leaveDetailSrc = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LeaveDetailView.swift'), 'utf8');
 check('登录接口路径正确', apiSrc.includes('"/auth/may/attendance/login"'));
@@ -159,14 +116,14 @@ check('账号管理已实现', storeSrc.includes('func saveLogin') && storeSrc.i
 check('登录页与账号管理页存在', fs.existsSync(path.join(ROOT, 'MayQuery/Views/LoginView.swift')) && fs.existsSync(path.join(ROOT, 'MayQuery/Views/TokenSheet.swift')));
 
 // 8a. B 方案：三层候选、approveDesc 默认「完成审批」、并发 16
-check('UUIDv1 生成器含三层常量与并发 16', uuidSrc.includes('static let tierAN = 46') && uuidSrc.includes('static let tierBNRange = 20...90') && uuidSrc.includes('static let tierCDm = 10...250') && uuidSrc.includes('static let concurrency = 16') && uuidSrc.includes('tier: "A"') && uuidSrc.includes('tier: "B"') && uuidSrc.includes('tier: "C"'));
-check('approveDesc 默认「完成审批」，已移除 bypass-test', apiSrc.includes('approveDesc: String = "完成审批"') && !apiSrc.includes('bypass-test') && !leaveDetailSrc.includes('bypass-test') && !leaveVM.includes('bypass-test'));
-check('探测逻辑按 A→B→C 顺序并传入 approveDesc', leaveVM.includes('generator.candidate(at: index)') && leaveVM.includes('approveDesc: finalDesc') && leaveVM.includes('generator.tierTitle(at: activeIndex)') && leaveVM.includes('probeTier'));
-check('请假详情显示审批意见与三层候选', leaveDetailSrc.includes('approveDescText') && leaveDetailSrc.includes('generator.tiers') && leaveDetailSrc.includes('approveDesc: approveDescText') && leaveDetailSrc.includes('probeTier'));
+check('门禁/审批写操作均需二次确认', leaveDetailNew.includes('确认提交') && fs.readFileSync(path.join(ROOT, 'MayQuery/Views/HikAccessView.swift'), 'utf8').includes('确认修改'));
+check('approveDesc 传入 completeTask 且默认非空，已移除 bypass-test', apiSrc.includes('"approveDesc": .string(finalDesc)') && apiSrc.includes('trimmed.isEmpty ? "完成审批" : trimmed') && !apiSrc.includes('bypass-test') && !leaveDetailSrc.includes('bypass-test') && !leaveVM.includes('bypass-test'));
+check('审批流程用班主任 token 只读查询待办，再用当前 token 提交', leaveVM.includes('findTodoTask(processInstanceId: pid, token: teacherToken)') && leaveVM.includes('completeTask('));
+check('请假详情显示审批意见、待办 taskId 与结果', leaveDetailSrc.includes('approveDescText') && leaveDetailSrc.includes('foundTask') && leaveDetailSrc.includes('approveResult'));
 check('旧候选窗口设置已替换为审批意见 + 三层说明', (() => {
   const t = fs.readFileSync(path.join(ROOT, 'MayQuery/Views/LogsSettingsView.swift'), 'utf8');
   const a = fs.readFileSync(path.join(ROOT, 'MayQuery/Services/AppSettings.swift'), 'utf8');
-  return t.includes('$settings.approveDesc') && t.includes('A 层') && t.includes('B 层') && t.includes('C 层') && !t.includes('candidateWindowMs') && !a.includes('candidateWindowMs') && a.includes('var approveDesc');
+  return t.includes('$settings.approveDesc') && t.includes('queryTodoTaskList') && !t.includes('A 层') && !t.includes('C 层') && !t.includes('candidateWindowMs') && !a.includes('candidateWindowMs') && a.includes('var approveDesc');
 })());
 
 // 8b. 界面：学生页回改液态玻璃卡片；请假表单美化；其余页面原生简洁
@@ -228,10 +185,11 @@ const requiredAPIs = [
 ];
 const missingAPIs = requiredAPIs.filter((p) => !apiSrc.includes('"' + p + '"'));
 check('WX-09 / WX-10 接口路径保留', missingAPIs.length === 0, missingAPIs.join(', '));
-check('数据页只保留打卡 / 巡课 / 检查报告 / 别人操行分 + 后台入口',
-  ['"打卡识别记录"', '"巡课记录"', '"检查报告"', '"别人操行分"'].every((t) => dataCenterSrc.includes(t))
+check('数据页只保留打卡 / 巡课 / 检查报告 + 后台与门禁入口（已移除操行分）',
+  ['"打卡识别记录"', '"巡课记录"', '"检查报告"'].every((t) => dataCenterSrc.includes(t))
   && dataCenterSrc.includes('AdminBrowserView()')
   && dataCenterSrc.includes('HikAccessView()')
+  && !dataCenterSrc.includes('别人操行分')
   && !dataCenterSrc.includes('流程定义')
   && !dataCenterSrc.includes('公司 / 客户配置')
   && !dataCenterSrc.includes('订阅消息模板')
@@ -257,9 +215,8 @@ check('后台数据集分组与通用分页模型',
   && adminModels.includes('struct AdminColumnSpec')
   && adminVm.includes('final class AdminPagedViewModel')
   && adminSrc.includes('func page(') && adminSrc.includes('func detail('));
-check('别人操行分链路：操行分入口 + 加扣分明细',
-  dataCenterSrc.includes('AdminRegistry.behaviorScores')
-  && adminViewSrc.includes('AdminBehaviorDetailView')
+check('后台仍可查操行分与加扣分明细',
+  adminViewSrc.includes('AdminBehaviorDetailView')
   && adminViewSrc.includes('AdminRegistry.behaviorDeduct')
   && adminModels.includes('"behaviorScores"')
   && adminModels.includes('"behaviorDeduct"'));
@@ -296,6 +253,18 @@ check('今日实时打卡回填（服务端汇总生成前）',
   && studentSrc.includes('TodayPunchCard')
   && studentSrc.includes('今日实时打卡')
   && studentSrc.includes('Daily 今日汇总尚未生成'.replace('Daily ', '')));
+check('门禁批量修改：一次提交多台设备',
+  hikViewSrc.includes('applyAllDevices')
+  && hikViewSrc.includes('prepareBatch')
+  && hikViewSrc.includes('applyBatch')
+  && hikViewSrc.includes('PendingBatchChange')
+  && hikViewSrc.includes('同时修改所有设备'));
+check('门禁人脸图走 Digest 认证（不再触发图片白名单拦截）',
+  hikSrc.includes('func fetchImage(')
+  && hikViewSrc.includes('HikClient.shared.fetchImage')
+  && hikViewSrc.includes('HikFaceView')
+  && !hikViewSrc.includes('ImagePreviewItem'));
+
 check('精简无用灰字提示（接口名/说明段落已移除）',
   !commuteSrc.includes('输入教职工姓名或 18 位身份证号')
   && !commuteSrc.includes('接口 commuteRecord')

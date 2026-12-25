@@ -11,6 +11,8 @@ struct LeaveDetailView: View {
     @EnvironmentObject private var settings: AppSettings
 
     @State private var showConfirm = false
+    @State private var showAccounts = false
+    @State private var teacherAccountId = ""
 
     init(instance: LeaveInstance, onChanged: @escaping () -> Void) {
         self.instance = instance
@@ -20,12 +22,17 @@ struct LeaveDetailView: View {
 
     private var token: String { tokenStore.effectiveToken }
 
-    private var generator: UUIDv1CandidateGenerator? {
-        UUIDv1CandidateGenerator(processInstanceId: instance.processInstanceId)
+    private var teacherAccounts: [SavedAccount] {
+        tokenStore.accounts.filter { account in
+            account.category == "HEAD_TEACHER"
+                || account.category == "TEACHER"
+                || account.categoryList.contains("HEAD_TEACHER")
+                || account.categoryList.contains("TEACHER")
+        }
     }
 
-    private var candidateUpperBound: Int {
-        generator?.total ?? 0
+    private var selectedTeacher: SavedAccount? {
+        teacherAccounts.first(where: { $0.id.uuidString == teacherAccountId }) ?? teacherAccounts.first
     }
 
     private var approveDescText: String {
@@ -54,18 +61,18 @@ struct LeaveDetailView: View {
         .refreshable {
             await loadAll()
         }
-        .onChange(of: vm.probeResult) { newValue in
+        .onChange(of: vm.approveResult) { newValue in
             if newValue?.ok == true {
                 onChanged()
             }
         }
-        .onDisappear {
-            vm.cancelProbe()
+        .sheet(isPresented: $showAccounts) {
+            TokenSheet { }
         }
-        .alert("确认执行审批验证？", isPresented: $showConfirm) {
+        .alert("确认完成审批？", isPresented: $showConfirm) {
             Button("取消", role: .cancel) {}
-            Button("确认执行", role: .destructive) {
-                vm.startProbe(token: token, approveDesc: approveDescText)
+            Button("确认提交", role: .destructive) {
+                Task { await vm.complete(studentToken: token, approveDesc: approveDescText) }
             }
         } message: {
             Text(confirmMessage)
@@ -73,19 +80,22 @@ struct LeaveDetailView: View {
     }
 
     private var confirmMessage: String {
-        let nodeName = vm.activeNode?.name ?? "—"
-        let approver = vm.approverSummary
+        let teacher = selectedTeacher?.displayName ?? "—"
+        let taskId = vm.foundTask?.taskId ?? "—"
+        let nodeName = vm.foundTask?.nodeName ?? (vm.activeNode?.name ?? "—")
         return """
         该操作会真实推进审批流程！
         processInstanceId：\(instance.processInstanceId)
+        taskId（来自 \(teacher) 的待办）：\(taskId)
         节点：\(nodeName)
-        审批人：\(approver)
         请求：completeTask(approveResult=true, approveDesc=\(approveDescText), tenantId=\(MayConfig.tenantId))
-        候选：三层共 \(candidateUpperBound) 个（A 层 191 · B 层 13,370 · C 层 61,696），并发 \(UUIDv1CandidateGenerator.concurrency)，命中即停
         """
     }
 
     private func loadAll() async {
+        if teacherAccountId.isEmpty {
+            teacherAccountId = teacherAccounts.first?.id.uuidString ?? ""
+        }
         await vm.loadNodes(token: token)
         await vm.loadForm(token: token)
     }
@@ -241,97 +251,94 @@ struct LeaveDetailView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.orange)
 
-            Text("B 方案：由 processInstanceId 解析 UUIDv1（node / clockSeq / 时间戳 / subtick），按 A → B → C 三层枚举候选 taskId，并发 \(UUIDv1CandidateGenerator.concurrency) 探测 completeTask(approveResult=true, approveDesc=\(approveDescText))。仅对「审批中」流程可用，执行前需二次确认。")
+            Text("先用班主任账号只读查询待办拿到真实 taskId，再用当前 token 提交 completeTask；不做候选枚举。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            if teacherAccounts.isEmpty {
+                Button {
+                    showAccounts = true
+                } label: {
+                    Label("登录班主任账号", systemImage: "person.badge.key")
+                }
+            } else {
+                Picker("班主任账号", selection: $teacherAccountId) {
+                    ForEach(teacherAccounts) { account in
+                        Text("\(account.displayName)（\(account.maskedAccount)）").tag(account.id.uuidString)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
 
             LabeledContent("当前节点", value: vm.activeNode?.name ?? "—")
             LabeledContent("审批人", value: vm.approverSummary)
             LabeledContent("审批意见", value: approveDescText)
 
-            if let generator {
-                ForEach(generator.tiers) { tier in
-                    LabeledContent(tier.title, value: "\(tier.detail) · \(tier.count) 个")
-                }
-                LabeledContent("候选总数", value: "\(candidateUpperBound) 个 · 命中即停")
-            } else {
-                Text("processInstanceId 不是合法的 UUIDv1，无法按 B 方案枚举候选。")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-            }
-
             if instance.status != 1 {
-                Text("当前状态为「\(instance.statusText)」，该流程无需审批验证。")
+                Text("当前状态为「\(instance.statusText)」，该流程无需审批。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            }
-
-            if vm.isProbing {
-                probingView
+            } else if teacherAccounts.isEmpty {
+                Text("需要先登录一个班主任账号（仅用于读取待办）。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             } else {
                 Button {
-                    showConfirm = true
+                    Task {
+                        guard let teacher = selectedTeacher else { return }
+                        await vm.lookupTodo(teacherToken: teacher.token, teacherName: teacher.displayName)
+                    }
                 } label: {
-                    Label("尝试审批验证", systemImage: "play.circle.fill")
+                    Label(vm.lookingUp ? "正在查询待办…" : "查询待办 taskId", systemImage: "magnifyingglass")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
-                .disabled(instance.status != 1 || !tokenStore.hasToken || generator == nil)
+                .buttonStyle(.bordered)
+                .disabled(vm.lookingUp || vm.completing)
+
+                if !vm.lookupMessage.isEmpty {
+                    Text(vm.lookupMessage)
+                        .font(.footnote)
+                        .foregroundStyle(vm.foundTask == nil ? (vm.lookingUp ? .secondary : .orange) : .green)
+                        .textSelection(.enabled)
+                }
+
+                if let task = vm.foundTask {
+                    LabeledContent("taskId", value: task.taskId)
+                    LabeledContent("节点", value: task.nodeName.isEmpty ? "—" : task.nodeName)
+                    LabeledContent("发起人", value: task.rootUserName.isEmpty ? "—" : task.rootUserName)
+
+                    Button {
+                        showConfirm = true
+                    } label: {
+                        Label(vm.completing ? "正在提交…" : "完成审批", systemImage: "checkmark.seal.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .disabled(vm.completing || !tokenStore.hasToken)
+                }
             }
 
-            if let result = vm.probeResult {
-                probeResultView(result)
+            if let result = vm.approveResult {
+                approveResultView(result)
             }
 
             if vm.verifying {
-                LoadingRow(text: "正在重新查询流程状态并刷新节点…")
+                LoadingRow(text: "正在回查流程状态并刷新节点…")
             }
 
             if let verified = vm.verifiedStatus {
                 verifiedView(verified)
             }
         } header: {
-            Text("审批验证")
+            Text("审批")
         }
     }
 
-    private var probingView: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(vm.probeTier.isEmpty ? "探测中" : vm.probeTier)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.orange.opacity(0.16)))
-                    .foregroundStyle(.orange)
-                Spacer()
-                Text("已用 \(String(format: "%.1f", vm.probeElapsed))s")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            ProgressView(value: Double(vm.tried), total: Double(max(vm.totalCandidates, 1)))
-                .tint(.orange)
-            Text(vm.probeNote)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button(role: .destructive) {
-                    vm.cancelProbe()
-                } label: {
-                    Label("停止探测", systemImage: "stop.circle")
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    private func probeResultView(_ result: ProbeResult) -> some View {
+    private func approveResultView(_ result: TodoApproveResult) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Label(
-                result.ok ? "审批验证成功" : "审批验证未完成",
+                result.ok ? "审批已提交" : "审批未完成",
                 systemImage: result.ok ? "checkmark.seal.fill" : "xmark.seal"
             )
             .font(.footnote.weight(.semibold))
@@ -341,31 +348,10 @@ struct LeaveDetailView: View {
                 .font(.caption)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-            if result.tier != nil {
-                Text(probeMeta(result))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let index = result.candidateIndex {
-                Text("候选序号：\(index) · 用时 \(String(format: "%.2f", result.elapsed))s")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10).fill((result.ok ? Color.green : Color.orange).opacity(0.10)))
-    }
-
-    private func probeMeta(_ result: ProbeResult) -> String {
-        var parts: [String] = []
-        if let tier = result.tier { parts.append("命中层级：\(tier) 层") }
-        if let dm = result.dm { parts.append("dm=\(dm)") }
-        if let n = result.n { parts.append("N=\(n)") }
-        if let requests = result.requests { parts.append("请求 \(requests) 次") }
-        return parts.joined(separator: " · ")
     }
 
     private func verifiedView(_ verified: LeaveInstance) -> some View {
