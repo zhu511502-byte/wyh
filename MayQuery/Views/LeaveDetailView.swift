@@ -298,7 +298,7 @@ struct LeaveDetailView: View {
                 if !vm.lookupMessage.isEmpty {
                     Text(vm.lookupMessage)
                         .font(.footnote)
-                        .foregroundStyle(vm.foundTask == nil ? (vm.lookingUp ? .secondary : .orange) : .green)
+                        .foregroundStyle(lookupColor)
                         .textSelection(.enabled)
                 }
 
@@ -333,6 +333,11 @@ struct LeaveDetailView: View {
         } header: {
             Text("审批")
         }
+    }
+
+    private var lookupColor: Color {
+        if vm.foundTask != nil { return .green }
+        return vm.lookingUp ? Color.secondary : Color.orange
     }
 
     private func approveResultView(_ result: TodoApproveResult) -> some View {

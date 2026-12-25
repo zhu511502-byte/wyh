@@ -933,8 +933,7 @@ actor MayAPI {
                     "approveDesc": .string(finalDesc),
                     "tenantId": .string(MayConfig.tenantId)
                 ],
-                token: token,
-                log: false
+                token: token
             )
             return .hit
         } catch let error as APIError {
