@@ -186,8 +186,7 @@ struct AdminCaptcha {
 // MARK: - 枚举中文名
 
 enum AdminEnum {
-    private static let map: [String: String] = [
-        // 学籍状态
+    private static let statusMap: [String: String] = [
         "AT_SCHOOL": "在校",
         "PRE_LOSS_OUT": "预示退学",
         "PRE_LOSS_IN": "预示复学",
@@ -199,19 +198,18 @@ enum AdminEnum {
         "SELF_PRACTICE": "自主实习",
         "EXPULSION": "开除",
         "TRIAL": "试读",
-        // 住宿
         "BOARDING": "住校",
         "DAY_STUDENT": "走读",
         "PENDING_ASSIGNMENT": "待分配",
-        // 账号/通用状态
         "ENABLE": "启用",
         "DISABLED": "停用",
         "NOT_DELETE": "正常",
-        "DELETED": "已删除",
-        // 在职
+        "DELETED": "已删除"
+    ]
+
+    private static let roleMap: [String: String] = [
         "EMPLOYED": "在职",
         "RESIGNED": "离职",
-        // 员工类型
         "HEAD_TEACHER": "班主任",
         "TEACHER": "教师",
         "FULL_TIME": "全职",
@@ -223,7 +221,10 @@ enum AdminEnum {
         "LOGISTICS": "后勤",
         "TECH_AND_ADMIN": "技术行政",
         "STUDENT": "学生",
-        // 门禁点位/记录类型
+        "FIXED": "固定班次"
+    ]
+
+    private static let recordMap: [String: String] = [
         "ON_CLASS": "上课考勤",
         "ON_WORK": "上班考勤",
         "ON_DORMITORY": "寝室考勤",
@@ -231,38 +232,33 @@ enum AdminEnum {
         "OUT": "离校",
         "CANTEEN_DINING": "员工食堂",
         "STUDENT_CANTEEN_DINING": "学生食堂",
-        // 宿舍考勤
         "NORMAL": "正常",
         "ABSENT": "缺勤",
         "PENDING": "待定",
         "DATA_ABNORMAL": "数据异常",
-        // 日考勤
         "ON_TIME": "正常",
         "LATE": "迟到",
         "MISS_CARD": "缺卡",
         "MAKE_UP": "补卡",
-        "SUSPENDED": "停课",
-        // 通勤
+        "SUSPENDED": "停课"
+    ]
+
+    private static let otherMap: [String: String] = [
         "LEAVE_EARLY": "早退",
         "LEAVE": "请假",
         "ABSENTEEISM": "旷工",
         "ABSENT_CARD": "缺卡",
         "REST": "休息",
-        "FIXED": "固定班次",
-        // 操行分
         "DEDUCT": "扣分",
         "REWARD": "奖励",
-        // 审核
         "PASS": "通过",
         "REJECT": "驳回",
         "APPROVED": "已通过",
-        // 薪资批次
         "DRAFT": "草稿",
         "CALCULATED": "已计算",
         "CONFIRMED": "已确认",
         "PAID": "已发放",
         "VOID": "作废",
-        // 时段
         "DAY": "按日",
         "WEEK": "按周",
         "MONTH": "按月"
@@ -271,9 +267,16 @@ enum AdminEnum {
     static func label(_ code: String) -> String {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return "—" }
-        if let value = map[trimmed] { return value }
-        if let value = map[trimmed.uppercased()] { return value }
+        if let value = lookup(trimmed) { return value }
+        if let value = lookup(trimmed.uppercased()) { return value }
         return trimmed
+    }
+
+    private static func lookup(_ code: String) -> String? {
+        if let value = statusMap[code] { return value }
+        if let value = roleMap[code] { return value }
+        if let value = recordMap[code] { return value }
+        return otherMap[code]
     }
 }
 

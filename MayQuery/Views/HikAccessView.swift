@@ -433,8 +433,8 @@ struct HikAccessView: View {
                 applyMessage = "提交成功，但回读为空，请手动查询确认"
                 applyIsError = true
             }
-            if let backupPath {
-                applyMessage += "\n备份：\(backupPath)"
+            if let savedPath = backupPath {
+                applyMessage += "\n备份：" + savedPath
             }
         } catch {
             applyMessage = "修改失败：\(error.localizedDescription)"
